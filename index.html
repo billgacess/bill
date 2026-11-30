@@ -631,6 +631,96 @@
         };
         let cloudConfig = JSON.parse(localStorage.getItem('ga_cloud_config')) || defaultCloudConfig;
 
+        let lastSyncedUpdatedAt = '';
+
+        function mergeByIdKeepLatest(localArr, remoteArr, idKey = 'id', preferRemote = false) {
+            if (!Array.isArray(localArr)) return Array.isArray(remoteArr) ? [...remoteArr] : [];
+            if (!Array.isArray(remoteArr) || remoteArr.length === 0) return [...localArr];
+
+            const map = new Map();
+            const baseList = preferRemote ? remoteArr : localArr;
+            const otherList = preferRemote ? localArr : remoteArr;
+
+            baseList.forEach(item => {
+                if (item && item[idKey] !== undefined) {
+                    map.set(item[idKey], { ...item });
+                }
+            });
+
+            otherList.forEach(item => {
+                if (!item || item[idKey] === undefined) return;
+                const existing = map.get(item[idKey]);
+                if (!existing) {
+                    map.set(item[idKey], { ...item });
+                } else if (item.billStatus === 'LUNAS' && existing.billStatus !== 'LUNAS') {
+                    // Pembayaran LUNAS tidak boleh ditimpa status belum lunas / terlambat
+                    map.set(item[idKey], { ...existing, ...item, billStatus: 'LUNAS', isolated: false });
+                } else if (existing.billStatus === 'LUNAS' && item.billStatus !== 'LUNAS') {
+                    map.set(item[idKey], { ...item, ...existing, billStatus: 'LUNAS', isolated: false });
+                } else if (!preferRemote) {
+                    map.set(item[idKey], { ...item, ...existing });
+                }
+            });
+
+            return Array.from(map.values());
+        }
+
+        function mergeTransactionsUnique(localTrx, remoteTrx) {
+            const seen = new Map();
+            const all = [...(Array.isArray(localTrx) ? localTrx : []), ...(Array.isArray(remoteTrx) ? remoteTrx : [])];
+            all.forEach(t => {
+                if (!t || !t.trxId) return;
+                if (!seen.has(t.trxId)) {
+                    seen.set(t.trxId, { ...t });
+                }
+            });
+            return Array.from(seen.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        }
+
+        function mergeLogsUnique(localLogs, remoteLogs) {
+            const seen = new Set();
+            const out = [];
+            const all = [...(Array.isArray(localLogs) ? localLogs : []), ...(Array.isArray(remoteLogs) ? remoteLogs : [])];
+            all.forEach(l => {
+                if (!l) return;
+                const key = `${l.time || ''}|${l.topic || ''}|${l.msg || ''}`;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    out.push(l);
+                }
+            });
+            return out.slice(0, 25);
+        }
+
+        function mergeSnapshots(localSnap, remoteSnap) {
+            if (!remoteSnap || typeof remoteSnap !== 'object') return localSnap;
+            if (!localSnap || typeof localSnap !== 'object') return remoteSnap;
+
+            const isKasir = state.currentUser && state.currentUser.role === 'kasir';
+            const mergedCustomers = mergeByIdKeepLatest(localSnap.customers, remoteSnap.customers, 'id', isKasir);
+            const mergedTransactions = mergeTransactionsUnique(localSnap.transactions, remoteSnap.transactions);
+
+            // Sinkronkan status LUNAS dari transaksi ke daftar pelanggan agar tidak tertimpa
+            const paidCustIds = new Set(mergedTransactions.map(t => t.custId).filter(Boolean));
+            mergedCustomers.forEach(c => {
+                if (paidCustIds.has(c.id)) {
+                    c.billStatus = 'LUNAS';
+                    c.isolated = false;
+                }
+            });
+
+            return {
+                users: mergeByIdKeepLatest(localSnap.users, remoteSnap.users, 'id', isKasir),
+                packages: mergeByIdKeepLatest(localSnap.packages, remoteSnap.packages, 'id', isKasir),
+                customers: mergedCustomers,
+                transactions: mergedTransactions,
+                mikrotik: isKasir ? (remoteSnap.mikrotik || localSnap.mikrotik) : (localSnap.mikrotik || remoteSnap.mikrotik),
+                mtLogs: mergeLogsUnique(localSnap.mtLogs, remoteSnap.mtLogs),
+                branding: isKasir ? (remoteSnap.branding || localSnap.branding) : (localSnap.branding || remoteSnap.branding),
+                updatedAt: new Date().toISOString()
+            };
+        }
+
         function buildCloudSnapshot() {
             return {
                 users: state.users,
@@ -646,13 +736,28 @@
 
         function applyCloudSnapshot(payload) {
             if (!payload || typeof payload !== 'object') return;
-            if (Array.isArray(payload.users)) state.users = payload.users;
-            if (Array.isArray(payload.packages)) state.packages = payload.packages;
-            if (Array.isArray(payload.customers)) state.customers = payload.customers;
-            if (Array.isArray(payload.transactions)) state.transactions = payload.transactions;
-            if (payload.mikrotik && typeof payload.mikrotik === 'object') state.mikrotik = payload.mikrotik;
-            if (Array.isArray(payload.mtLogs)) state.mtLogs = payload.mtLogs;
-            if (payload.branding && typeof payload.branding === 'object') state.branding = payload.branding;
+            if (payload.updatedAt) lastSyncedUpdatedAt = payload.updatedAt;
+
+            const currentSnap = {
+                users: state.users,
+                packages: state.packages,
+                customers: state.customers,
+                transactions: state.transactions,
+                mikrotik: state.mikrotik,
+                mtLogs: state.mtLogs,
+                branding: state.branding
+            };
+
+            const isKasir = state.currentUser && state.currentUser.role === 'kasir';
+            const nextData = isKasir ? mergeSnapshots(currentSnap, payload) : payload;
+
+            if (Array.isArray(nextData.users)) state.users = nextData.users;
+            if (Array.isArray(nextData.packages)) state.packages = nextData.packages;
+            if (Array.isArray(nextData.customers)) state.customers = nextData.customers;
+            if (Array.isArray(nextData.transactions)) state.transactions = nextData.transactions;
+            if (nextData.mikrotik && typeof nextData.mikrotik === 'object') state.mikrotik = nextData.mikrotik;
+            if (Array.isArray(nextData.mtLogs)) state.mtLogs = nextData.mtLogs;
+            if (nextData.branding && typeof nextData.branding === 'object') state.branding = nextData.branding;
 
             localStorage.setItem('ga_users', JSON.stringify(state.users));
             localStorage.setItem('ga_packages', JSON.stringify(state.packages));
@@ -669,11 +774,45 @@
             }
         }
 
+        async function fetchRemoteSnapshotRaw() {
+            const cfg = cloudConfig || defaultCloudConfig;
+            if (!cfg.provider || cfg.provider === 'local') return null;
+
+            if (cfg.provider === 'supabase') {
+                if (!cfg.sbUrl || !cfg.sbKey) return null;
+                const baseUrl = cfg.sbUrl.replace(/\/+$/, '');
+                const tbl = encodeURIComponent(cfg.sbTable || 'billing_store');
+                const rowId = encodeURIComponent(cfg.sbRowId || 'jatirogo_v1');
+                const res = await fetch(`${baseUrl}/rest/v1/${tbl}?id=eq.${rowId}&select=data`, {
+                    headers: {
+                        'apikey': cfg.sbKey,
+                        'Authorization': `Bearer ${cfg.sbKey}`
+                    }
+                });
+                if (!res.ok) throw new Error('Supabase HTTP ' + res.status);
+                const rows = await res.json();
+                return (Array.isArray(rows) && rows[0] && rows[0].data) ? rows[0].data : null;
+            } else if (cfg.provider === 'firebase') {
+                if (!cfg.fbUrl) return null;
+                const baseUrl = cfg.fbUrl.replace(/\/+$/, '');
+                const path = (cfg.fbPath || 'gaccess_jatirogo').replace(/^\/+|\/+$/g, '');
+                const authParam = cfg.fbAuth ? `?auth=${encodeURIComponent(cfg.fbAuth)}` : '';
+                const res = await fetch(`${baseUrl}/${path}.json${authParam}`);
+                if (!res.ok) throw new Error('Firebase HTTP ' + res.status);
+                return await res.json();
+            }
+            return null;
+        }
+
         async function pushToCloud(showSuccess = false) {
             const cfg = cloudConfig || defaultCloudConfig;
             if (!cfg.provider || cfg.provider === 'local') return;
-            const snapshot = buildCloudSnapshot();
             try {
+                // Tarik snapshot cloud terbaru dulu lalu gabungkan agar edit admin & transaksi kasir tidak saling menimpa
+                const remoteSnap = await fetchRemoteSnapshotRaw();
+                const localSnap = buildCloudSnapshot();
+                const snapshot = remoteSnap ? mergeSnapshots(localSnap, remoteSnap) : localSnap;
+
                 if (cfg.provider === 'supabase') {
                     if (!cfg.sbUrl || !cfg.sbKey) return;
                     const baseUrl = cfg.sbUrl.replace(/\/+$/, '');
@@ -690,6 +829,7 @@
                         body: JSON.stringify([{ id: rowId, data: snapshot }])
                     });
                     if (!res.ok) throw new Error('Supabase HTTP ' + res.status);
+                    lastSyncedUpdatedAt = snapshot.updatedAt;
                     if (showSuccess) showToast('Data berhasil disinkronkan ke Supabase!', 'success');
                 } else if (cfg.provider === 'firebase') {
                     if (!cfg.fbUrl) return;
@@ -702,6 +842,7 @@
                         body: JSON.stringify(snapshot)
                     });
                     if (!res.ok) throw new Error('Firebase HTTP ' + res.status);
+                    lastSyncedUpdatedAt = snapshot.updatedAt;
                     if (showSuccess) showToast('Data berhasil disinkronkan ke Firebase!', 'success');
                 }
             } catch (err) {
@@ -713,35 +854,10 @@
             const cfg = cloudConfig || defaultCloudConfig;
             if (!cfg.provider || cfg.provider === 'local') return;
             try {
-                if (cfg.provider === 'supabase') {
-                    if (!cfg.sbUrl || !cfg.sbKey) return;
-                    const baseUrl = cfg.sbUrl.replace(/\/+$/, '');
-                    const tbl = encodeURIComponent(cfg.sbTable || 'billing_store');
-                    const rowId = encodeURIComponent(cfg.sbRowId || 'jatirogo_v1');
-                    const res = await fetch(`${baseUrl}/rest/v1/${tbl}?id=eq.${rowId}&select=data`, {
-                        headers: {
-                            'apikey': cfg.sbKey,
-                            'Authorization': `Bearer ${cfg.sbKey}`
-                        }
-                    });
-                    if (!res.ok) throw new Error('Supabase HTTP ' + res.status);
-                    const rows = await res.json();
-                    if (Array.isArray(rows) && rows[0] && rows[0].data) {
-                        applyCloudSnapshot(rows[0].data);
-                        if (notify) showToast('Data terbaru berhasil ditarik dari Supabase!', 'success');
-                    }
-                } else if (cfg.provider === 'firebase') {
-                    if (!cfg.fbUrl) return;
-                    const baseUrl = cfg.fbUrl.replace(/\/+$/, '');
-                    const path = (cfg.fbPath || 'gaccess_jatirogo').replace(/^\/+|\/+$/g, '');
-                    const authParam = cfg.fbAuth ? `?auth=${encodeURIComponent(cfg.fbAuth)}` : '';
-                    const res = await fetch(`${baseUrl}/${path}.json${authParam}`);
-                    if (!res.ok) throw new Error('Firebase HTTP ' + res.status);
-                    const data = await res.json();
-                    if (data) {
-                        applyCloudSnapshot(data);
-                        if (notify) showToast('Data terbaru berhasil ditarik dari Firebase!', 'success');
-                    }
+                const data = await fetchRemoteSnapshotRaw();
+                if (data) {
+                    applyCloudSnapshot(data);
+                    if (notify) showToast('Data terbaru berhasil ditarik dari cloud!', 'success');
                 }
             } catch (err) {
                 if (notify) showToast('Gagal tarik data cloud: ' + err.message, 'warning');
@@ -2429,9 +2545,61 @@ add name="fq-codel-jatirogo" kind=fq-codel codel-limit=1000 codel-interval=100ms
             }
         });
 
+
+        let cloudPollTimer = null;
+        let isCloudSyncing = false;
+        let lastCloudPullTime = 0;
+
+        function isAnyModalOpen() {
+            return Array.from(document.querySelectorAll('[id^="modal-"]')).some(m => !m.classList.contains('hidden'));
+        }
+
+        function isUserTypingInForm() {
+            const active = document.activeElement;
+            if (!active) return false;
+            const tag = active.tagName ? active.tagName.toLowerCase() : '';
+            return ['input', 'select', 'textarea'].includes(tag);
+        }
+
+        async function pollCloudUpdates(intervalMs = 5000) {
+            if (!cloudConfig || cloudConfig.provider === 'local') return;
+            if (isCloudSyncing) return;
+            if (document.hidden) return;
+            if (isAnyModalOpen() || isUserTypingInForm()) return;
+
+            const now = Date.now();
+            if (now - lastCloudPullTime < intervalMs - 300) return;
+
+            isCloudSyncing = true;
+            try {
+                const prevUpdatedAt = (buildCloudSnapshot().updatedAt || '');
+                await pullFromCloud(false);
+                lastCloudPullTime = Date.now();
+                const nextSnapshot = buildCloudSnapshot();
+                if (nextSnapshot.updatedAt && nextSnapshot.updatedAt !== prevUpdatedAt && state.currentUser) {
+                    updateSidebarRevenue();
+                }
+            } finally {
+                isCloudSyncing = false;
+            }
+        }
+
+        function startCloudPolling(intervalMs = 5000) {
+            if (cloudPollTimer) clearInterval(cloudPollTimer);
+            cloudPollTimer = setInterval(() => {
+                pollCloudUpdates(intervalMs);
+            }, intervalMs);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && cloudConfig && cloudConfig.provider !== 'local') {
+                pollCloudUpdates(2000);
+            }
+        });
+
         // Init branding, cloud pull & icons on load
         applyBrandingUI();
-        pullFromCloud(false);
+        pullFromCloud(false).then(() => startCloudPolling(5000));
         lucide.createIcons();
     </script>
 </body>
