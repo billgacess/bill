@@ -466,6 +466,81 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: PENGATURAN DATABASE CLOUD (SUPABASE / FIREBASE) ==================== -->
+    <div id="modal-cloud-db" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-xl w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="database" class="w-4 h-4 text-brand-600"></i> Database Terpusat (Supabase / Firebase)</h3>
+                <button onclick="closeModal('modal-cloud-db')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="form-cloud-db" class="p-6 space-y-4">
+                <div class="p-3 rounded-xl bg-brand-50/70 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800/60 text-xs text-slate-700 dark:text-slate-300">
+                    Simpan data secara terpusat agar Admin dan Kasir di perangkat berbeda saling tersinkronisasi. Data tetap disimpan ke <span class="font-mono">localStorage</span> sebagai cadangan lokal.
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Provider Database</label>
+                    <select id="cloud-provider" onchange="toggleCloudProviderFields()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-semibold">
+                        <option value="local">Lokal Saja (localStorage)</option>
+                        <option value="supabase">Supabase REST API</option>
+                        <option value="firebase">Firebase Realtime Database</option>
+                    </select>
+                </div>
+
+                <!-- Supabase Fields -->
+                <div id="cloud-supabase-fields" class="hidden space-y-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                    <div class="text-xs font-bold text-emerald-700 dark:text-emerald-400">Konfigurasi Supabase</div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Project URL (contoh: https://xxxx.supabase.co)</label>
+                        <input type="text" id="sb-url" placeholder="https://your-project.supabase.co" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Anon / Publishable Key</label>
+                            <input type="text" id="sb-key" placeholder="eyJhbGciOi..." class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Nama Tabel &amp; Row ID</label>
+                            <div class="flex gap-1.5">
+                                <input type="text" id="sb-table" placeholder="billing_store" class="w-2/3 px-2.5 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                                <input type="text" id="sb-rowid" placeholder="jatirogo_v1" class="w-1/3 px-2 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Firebase Fields -->
+                <div id="cloud-firebase-fields" class="hidden space-y-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                    <div class="text-xs font-bold text-amber-700 dark:text-amber-400">Konfigurasi Firebase Realtime Database</div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Database URL (tanpa slash di akhir)</label>
+                        <input type="text" id="fb-url" placeholder="https://nama-project-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Path Node Data</label>
+                            <input type="text" id="fb-path" placeholder="gaccess_jatirogo" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Database Secret / Auth Token (Opsional)</label>
+                            <input type="text" id="fb-auth" placeholder="Opsional jika rules public" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                    <button type="button" onclick="pullFromCloud(true)" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-brand-300 dark:border-brand-700 text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-950/50">
+                        Tarik Data Cloud Sekarang
+                    </button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeModal('modal-cloud-db')" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Batal</button>
+                        <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white">Simpan &amp; Sinkronkan</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- ==================== JAVASCRIPT LOGIC ==================== -->
     <script>
         // --- 1. INITIAL MOCK DATABASE & USER ACCOUNTS ---
@@ -544,6 +619,179 @@
             selectedPosCustomer: ''
         };
 
+        const defaultCloudConfig = {
+            provider: 'local',
+            sbUrl: '',
+            sbKey: '',
+            sbTable: 'billing_store',
+            sbRowId: 'jatirogo_v1',
+            fbUrl: '',
+            fbPath: 'gaccess_jatirogo',
+            fbAuth: ''
+        };
+        let cloudConfig = JSON.parse(localStorage.getItem('ga_cloud_config')) || defaultCloudConfig;
+
+        function buildCloudSnapshot() {
+            return {
+                users: state.users,
+                packages: state.packages,
+                customers: state.customers,
+                transactions: state.transactions,
+                mikrotik: state.mikrotik,
+                mtLogs: state.mtLogs,
+                branding: state.branding,
+                updatedAt: new Date().toISOString()
+            };
+        }
+
+        function applyCloudSnapshot(payload) {
+            if (!payload || typeof payload !== 'object') return;
+            if (Array.isArray(payload.users)) state.users = payload.users;
+            if (Array.isArray(payload.packages)) state.packages = payload.packages;
+            if (Array.isArray(payload.customers)) state.customers = payload.customers;
+            if (Array.isArray(payload.transactions)) state.transactions = payload.transactions;
+            if (payload.mikrotik && typeof payload.mikrotik === 'object') state.mikrotik = payload.mikrotik;
+            if (Array.isArray(payload.mtLogs)) state.mtLogs = payload.mtLogs;
+            if (payload.branding && typeof payload.branding === 'object') state.branding = payload.branding;
+
+            localStorage.setItem('ga_users', JSON.stringify(state.users));
+            localStorage.setItem('ga_packages', JSON.stringify(state.packages));
+            localStorage.setItem('ga_customers', JSON.stringify(state.customers));
+            localStorage.setItem('ga_transactions', JSON.stringify(state.transactions));
+            localStorage.setItem('ga_mikrotik', JSON.stringify(state.mikrotik));
+            localStorage.setItem('ga_mt_logs', JSON.stringify(state.mtLogs));
+            localStorage.setItem('ga_branding', JSON.stringify(state.branding));
+
+            applyBrandingUI();
+            if (state.currentUser) {
+                setupRoleUI();
+                renderCurrentTab();
+            }
+        }
+
+        async function pushToCloud(showSuccess = false) {
+            const cfg = cloudConfig || defaultCloudConfig;
+            if (!cfg.provider || cfg.provider === 'local') return;
+            const snapshot = buildCloudSnapshot();
+            try {
+                if (cfg.provider === 'supabase') {
+                    if (!cfg.sbUrl || !cfg.sbKey) return;
+                    const baseUrl = cfg.sbUrl.replace(/\/+$/, '');
+                    const tbl = encodeURIComponent(cfg.sbTable || 'billing_store');
+                    const rowId = cfg.sbRowId || 'jatirogo_v1';
+                    const res = await fetch(`${baseUrl}/rest/v1/${tbl}?on_conflict=id`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': cfg.sbKey,
+                            'Authorization': `Bearer ${cfg.sbKey}`,
+                            'Prefer': 'resolution=merge-duplicates,return=minimal'
+                        },
+                        body: JSON.stringify([{ id: rowId, data: snapshot }])
+                    });
+                    if (!res.ok) throw new Error('Supabase HTTP ' + res.status);
+                    if (showSuccess) showToast('Data berhasil disinkronkan ke Supabase!', 'success');
+                } else if (cfg.provider === 'firebase') {
+                    if (!cfg.fbUrl) return;
+                    const baseUrl = cfg.fbUrl.replace(/\/+$/, '');
+                    const path = (cfg.fbPath || 'gaccess_jatirogo').replace(/^\/+|\/+$/g, '');
+                    const authParam = cfg.fbAuth ? `?auth=${encodeURIComponent(cfg.fbAuth)}` : '';
+                    const res = await fetch(`${baseUrl}/${path}.json${authParam}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(snapshot)
+                    });
+                    if (!res.ok) throw new Error('Firebase HTTP ' + res.status);
+                    if (showSuccess) showToast('Data berhasil disinkronkan ke Firebase!', 'success');
+                }
+            } catch (err) {
+                showToast('Gagal sync cloud: ' + err.message, 'warning');
+            }
+        }
+
+        async function pullFromCloud(notify = false) {
+            const cfg = cloudConfig || defaultCloudConfig;
+            if (!cfg.provider || cfg.provider === 'local') return;
+            try {
+                if (cfg.provider === 'supabase') {
+                    if (!cfg.sbUrl || !cfg.sbKey) return;
+                    const baseUrl = cfg.sbUrl.replace(/\/+$/, '');
+                    const tbl = encodeURIComponent(cfg.sbTable || 'billing_store');
+                    const rowId = encodeURIComponent(cfg.sbRowId || 'jatirogo_v1');
+                    const res = await fetch(`${baseUrl}/rest/v1/${tbl}?id=eq.${rowId}&select=data`, {
+                        headers: {
+                            'apikey': cfg.sbKey,
+                            'Authorization': `Bearer ${cfg.sbKey}`
+                        }
+                    });
+                    if (!res.ok) throw new Error('Supabase HTTP ' + res.status);
+                    const rows = await res.json();
+                    if (Array.isArray(rows) && rows[0] && rows[0].data) {
+                        applyCloudSnapshot(rows[0].data);
+                        if (notify) showToast('Data terbaru berhasil ditarik dari Supabase!', 'success');
+                    }
+                } else if (cfg.provider === 'firebase') {
+                    if (!cfg.fbUrl) return;
+                    const baseUrl = cfg.fbUrl.replace(/\/+$/, '');
+                    const path = (cfg.fbPath || 'gaccess_jatirogo').replace(/^\/+|\/+$/g, '');
+                    const authParam = cfg.fbAuth ? `?auth=${encodeURIComponent(cfg.fbAuth)}` : '';
+                    const res = await fetch(`${baseUrl}/${path}.json${authParam}`);
+                    if (!res.ok) throw new Error('Firebase HTTP ' + res.status);
+                    const data = await res.json();
+                    if (data) {
+                        applyCloudSnapshot(data);
+                        if (notify) showToast('Data terbaru berhasil ditarik dari Firebase!', 'success');
+                    }
+                }
+            } catch (err) {
+                if (notify) showToast('Gagal tarik data cloud: ' + err.message, 'warning');
+            }
+        }
+
+        function openCloudDbModal() {
+            const cfg = cloudConfig || defaultCloudConfig;
+            document.getElementById('cloud-provider').value = cfg.provider || 'local';
+            document.getElementById('sb-url').value = cfg.sbUrl || '';
+            document.getElementById('sb-key').value = cfg.sbKey || '';
+            document.getElementById('sb-table').value = cfg.sbTable || 'billing_store';
+            document.getElementById('sb-rowid').value = cfg.sbRowId || 'jatirogo_v1';
+            document.getElementById('fb-url').value = cfg.fbUrl || '';
+            document.getElementById('fb-path').value = cfg.fbPath || 'gaccess_jatirogo';
+            document.getElementById('fb-auth').value = cfg.fbAuth || '';
+            toggleCloudProviderFields();
+            const modal = document.getElementById('modal-cloud-db');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function toggleCloudProviderFields() {
+            const prov = document.getElementById('cloud-provider').value;
+            document.getElementById('cloud-supabase-fields').classList.toggle('hidden', prov !== 'supabase');
+            document.getElementById('cloud-firebase-fields').classList.toggle('hidden', prov !== 'firebase');
+        }
+
+        document.getElementById('form-cloud-db').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            cloudConfig = {
+                provider: document.getElementById('cloud-provider').value,
+                sbUrl: document.getElementById('sb-url').value.trim(),
+                sbKey: document.getElementById('sb-key').value.trim(),
+                sbTable: document.getElementById('sb-table').value.trim() || 'billing_store',
+                sbRowId: document.getElementById('sb-rowid').value.trim() || 'jatirogo_v1',
+                fbUrl: document.getElementById('fb-url').value.trim(),
+                fbPath: document.getElementById('fb-path').value.trim() || 'gaccess_jatirogo',
+                fbAuth: document.getElementById('fb-auth').value.trim()
+            };
+            localStorage.setItem('ga_cloud_config', JSON.stringify(cloudConfig));
+            closeModal('modal-cloud-db');
+            if (cloudConfig.provider !== 'local') {
+                await pushToCloud(true);
+            } else {
+                showToast('Mode penyimpanan diatur ke lokal (localStorage).', 'info');
+            }
+        });
+
         function saveState() {
             localStorage.setItem('ga_users', JSON.stringify(state.users));
             localStorage.setItem('ga_packages', JSON.stringify(state.packages));
@@ -552,6 +800,7 @@
             localStorage.setItem('ga_mikrotik', JSON.stringify(state.mikrotik));
             localStorage.setItem('ga_mt_logs', JSON.stringify(state.mtLogs));
             localStorage.setItem('ga_branding', JSON.stringify(state.branding));
+            pushToCloud(false);
         }
 
         function applyBrandingUI() {
@@ -980,6 +1229,9 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <button onclick="openBrandingModal()" class="px-3.5 py-2.5 text-xs font-semibold rounded-xl border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 flex items-center justify-center gap-1.5">
                             <i data-lucide="image" class="w-4 h-4"></i> Upload Logo Custom
+                        </button>
+                        <button onclick="openCloudDbModal()" class="px-3.5 py-2.5 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5">
+                            <i data-lucide="database" class="w-4 h-4 text-brand-600"></i> Cloud DB
                         </button>
                         <button onclick="openAdminAccountModal()" class="px-3.5 py-2.5 text-xs font-semibold rounded-xl border border-brand-300 dark:border-brand-700 text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-950/50 flex items-center justify-center gap-1.5">
                             <i data-lucide="key-round" class="w-4 h-4"></i> Ganti Username &amp; Password
@@ -2177,8 +2429,9 @@ add name="fq-codel-jatirogo" kind=fq-codel codel-limit=1000 codel-interval=100ms
             }
         });
 
-        // Init branding & icons on load
+        // Init branding, cloud pull & icons on load
         applyBrandingUI();
+        pullFromCloud(false);
         lucide.createIcons();
     </script>
 </body>
