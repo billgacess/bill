@@ -1,0 +1,2185 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>G-Access Jatirogo - Billing & Isolir MikroTik Multi-Role</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+        .fade-in { animation: fadeIn 0.25s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Print Receipt Styling */
+        @media print {
+            body * { visibility: hidden; }
+            #print-receipt-area, #print-receipt-area * { visibility: visible; }
+            #print-receipt-area {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 80mm;
+                padding: 4mm;
+                font-family: 'JetBrains Mono', monospace;
+                font-size: 11px;
+                color: #000;
+                background: #fff;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+    <!-- Print Receipt Area -->
+    <div id="print-receipt-area" class="hidden"></div>
+
+    <!-- ==================== LOGIN SCREEN ==================== -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900">
+        <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden fade-in">
+            <div class="p-8">
+                <div class="flex flex-col items-center text-center mb-6">
+                    <div id="login-brand-logo" class="w-16 h-16 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-lg shadow-brand-500/30 mb-4 overflow-hidden">
+                        <i data-lucide="wifi" class="w-9 h-9"></i>
+                    </div>
+                    <h1 id="login-brand-title" class="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">G-Access Jatirogo</h1>
+                    <p id="login-brand-subtitle" class="text-xs font-medium text-slate-500 dark:text-slate-400 mt-1">Sistem Billing ISP &amp; Manajemen Isolir MikroTik</p>
+                </div>
+
+                <form id="login-form" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Username</label>
+                        <div class="relative">
+                            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                            <input type="text" id="login-username" required autocomplete="username" placeholder="Masukkan username..." class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Password</label>
+                        <div class="relative">
+                            <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                            <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none">
+                        </div>
+                    </div>
+                    <div id="login-error" class="hidden p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-medium flex items-center gap-2">
+                        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                        <span id="login-error-text">Username atau password salah.</span>
+                    </div>
+                    <button type="submit" class="w-full py-2.5 px-4 bg-brand-600 hover:bg-brand-700 text-white font-semibold rounded-xl shadow-md shadow-brand-600/20 transition flex items-center justify-center gap-2 text-sm">
+                        <i data-lucide="log-in" class="w-4 h-4"></i> Masuk ke Sistem
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APP SHELL ==================== -->
+    <div id="app-shell" class="hidden min-h-screen flex">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col fixed inset-y-0 left-0 z-30 transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+            <!-- Brand Header -->
+            <div class="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div id="sidebar-brand-logo" class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm overflow-hidden shrink-0">
+                        <i data-lucide="wifi" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div id="sidebar-brand-name" class="font-bold text-sm leading-tight text-slate-900 dark:text-white truncate">G-Access</div>
+                        <div id="sidebar-brand-tagline" class="text-[11px] font-medium text-slate-400 truncate">Jatirogo Network</div>
+                    </div>
+                </div>
+                <button onclick="toggleSidebar()" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Role Indicator Pill -->
+            <div class="px-4 pt-4">
+                <div id="role-badge-box" class="p-3 rounded-xl border text-xs">
+                    <!-- Injected by JS -->
+                </div>
+            </div>
+
+            <!-- Navigation Menu -->
+            <nav id="sidebar-nav" class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+                <!-- Injected dynamically based on role -->
+            </nav>
+
+            <!-- Total Pendapatan Sudah Bayar di Menu -->
+            <div class="px-4 pb-2">
+                <div class="p-3 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60">
+                    <div class="flex items-center justify-between text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        <span class="flex items-center gap-1.5"><i data-lucide="wallet" class="w-3.5 h-3.5"></i> Pendapatan Lunas</span>
+                        <span id="sidebar-paid-count" class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">0</span>
+                    </div>
+                    <div id="sidebar-total-revenue" class="text-sm font-extrabold text-emerald-800 dark:text-emerald-200 mt-1">Rp 0</div>
+                    <div class="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">Total tagihan sudah bayar</div>
+                </div>
+            </div>
+
+            <!-- Footer User & Logout -->
+            <div class="p-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                <div class="flex items-center justify-between px-2 py-1">
+                    <div class="flex items-center gap-2.5">
+                        <div id="user-avatar" class="w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-900 text-brand-700 dark:text-brand-300 font-bold text-xs flex items-center justify-center">AD</div>
+                        <div>
+                            <div id="user-display-name" class="text-xs font-semibold text-slate-800 dark:text-slate-200">Administrator</div>
+                            <div id="user-role-label" class="text-[10px] text-slate-400">Full Access</div>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="logout()" class="w-full py-2 px-3 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center gap-2 transition">
+                    <i data-lucide="log-out" class="w-4 h-4"></i> Keluar Akun
+                </button>
+            </div>
+        </aside>
+
+        <!-- Mobile Backdrop -->
+        <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-20 hidden lg:hidden"></div>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 lg:ml-64 flex flex-col min-w-0">
+            <!-- Topbar -->
+            <header class="h-16 bg-white/80 dark:bg-slate-900/80 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 lg:px-8 flex items-center justify-between sticky top-0 z-10">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                    <div>
+                        <h2 id="page-title" class="text-base lg:text-lg font-bold text-slate-900 dark:text-white">Dashboard</h2>
+                        <p id="page-subtitle" class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">Ringkasan operasional jaringan &amp; tagihan</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                    <!-- Upload Logo Custom Shortcut (ONLY VISIBLE FOR FULL ADMIN) -->
+                    <button id="topbar-logo-btn" onclick="openBrandingModal()" title="Upload Logo Custom & Identitas Billing" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        <i data-lucide="image" class="w-3.5 h-3.5 text-brand-600"></i>
+                        <span class="hidden md:inline">Logo Custom</span>
+                    </button>
+
+                    <!-- MikroTik Status Pill (ONLY VISIBLE FOR FULL ADMIN) -->
+                    <div id="topbar-mikrotik-pill" class="hidden items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span class="font-mono text-[11px]" id="topbar-router-ip">RB4011 • 192.168.68.1</span>
+                    </div>
+
+                    <!-- Dark Mode Toggle -->
+                    <button onclick="toggleDarkMode()" title="Ganti Tema" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+                        <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dynamic View Container -->
+            <main id="main-content" class="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+                <!-- Content rendered via JS -->
+            </main>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: TAMBAH / EDIT PELANGGAN (ADMIN ONLY) ==================== -->
+    <div id="modal-customer" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 id="modal-cust-title" class="font-bold text-base">Tambah Pelanggan &amp; PPPoE Secret</h3>
+                <button onclick="closeModal('modal-customer')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="form-customer" class="p-6 space-y-4">
+                <input type="hidden" id="cust-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Nama Lengkap</label>
+                        <input type="text" id="cust-name" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">No. WhatsApp</label>
+                        <input type="text" id="cust-phone" required placeholder="0812..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Alamat / Desa (Kec. Jatirogo)</label>
+                    <input type="text" id="cust-address" required placeholder="Ds. Wotsogo RT 02/01" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Paket Internet</label>
+                        <select id="cust-package" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            <!-- Populated from packages -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Tgl Jatuh Tempo</label>
+                        <input type="number" id="cust-due" min="1" max="28" value="10" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                </div>
+                <!-- MikroTik PPPoE Binding Section -->
+                <div class="p-3.5 rounded-xl bg-brand-50/70 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800/60 space-y-3">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-brand-700 dark:text-brand-400">
+                        <i data-lucide="router" class="w-4 h-4"></i> Konfigurasi PPPoE Secret MikroTik
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">PPPoE Username</label>
+                            <input type="text" id="cust-pppoe-user" required placeholder="user@jatirogo.net" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">PPPoE Password</label>
+                            <input type="text" id="cust-pppoe-pass" required value="123456" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Remote IP Address (Opsional / Pool)</label>
+                        <input type="text" id="cust-ip" placeholder="10.10.20.xx" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-customer')" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Batal</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white">Simpan &amp; Sync MikroTik</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: TAMBAH / EDIT USER KASIR (ADMIN ONLY) ==================== -->
+    <div id="modal-staff" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 id="modal-staff-title" class="font-bold text-base">Tambah Akun Kasir</h3>
+                <button onclick="closeModal('modal-staff')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="form-staff" class="p-6 space-y-4">
+                <input type="hidden" id="staff-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Nama Lengkap Petugas Kasir</label>
+                    <input type="text" id="staff-name" required placeholder="Contoh: Dewi Lestari" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Lokasi / Nama Loket</label>
+                    <input type="text" id="staff-outlet" required placeholder="Contoh: Loket Pasar Jatirogo" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Username Login</label>
+                        <input type="text" id="staff-username" required placeholder="kasir2" class="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Password Login</label>
+                        <input type="text" id="staff-password" required placeholder="Minimal 4 karakter" class="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Status Akun</label>
+                    <select id="staff-active" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                        <option value="true">Aktif (Dapat Login)</option>
+                        <option value="false">Nonaktif (Ditangguhkan)</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-staff')" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Batal</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white">Simpan Akun Kasir</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: EDIT AKUN FULL ADMIN ==================== -->
+    <div id="modal-admin-account" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="key-round" class="w-4 h-4 text-brand-600"></i> Pengaturan Akun Full Admin</h3>
+                <button onclick="closeModal('modal-admin-account')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="form-admin-account" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Nama Tampilan Admin</label>
+                    <input type="text" id="admin-edit-name" required class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Username Login Admin</label>
+                    <input type="text" id="admin-edit-username" required class="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1">Password Baru Admin</label>
+                    <input type="text" id="admin-edit-password" required minlength="3" class="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                </div>
+                <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-[11px] text-amber-700 dark:text-amber-300">
+                    Setelah disimpan, gunakan username dan password baru ini pada login berikutnya.
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-admin-account')" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Batal</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white">Simpan Akun Admin</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: TAMBAH / EDIT PAKET LAYANAN (ADMIN ONLY) ==================== -->
+    <div id="modal-package" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 id="modal-pkg-title" class="font-bold text-base flex items-center gap-2"><i data-lucide="layers" class="w-4 h-4 text-brand-600"></i> Edit Paket Layanan &amp; Limit MikroTik</h3>
+                <button onclick="closeModal('modal-package')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="form-package" class="p-6 space-y-4">
+                <input type="hidden" id="pkg-id">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Nama Paket Layanan</label>
+                        <input type="text" id="pkg-name" required placeholder="Contoh: PAKET HEMAT (20 Mbps)" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Label Kecepatan (Speed)</label>
+                        <input type="text" id="pkg-speed" required placeholder="Contoh: 20 Mbps" class="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Harga Bulanan (Rp)</label>
+                        <input type="number" id="pkg-price" required min="0" step="1000" placeholder="165000" class="w-full px-3 py-2 text-sm font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Queue Type MikroTik</label>
+                        <select id="pkg-queue" class="w-full px-3 py-2 text-sm font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            <option value="FQ-Codel">FQ-Codel</option>
+                            <option value="PCQ">PCQ</option>
+                            <option value="Cake">Cake</option>
+                            <option value="SFQ">SFQ</option>
+                            <option value="Default-Small">Default-Small</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-brand-50/70 dark:bg-brand-950/30 border border-brand-200 dark:border-brand-800/60 space-y-3">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-brand-700 dark:text-brand-400">
+                        <i data-lucide="router" class="w-4 h-4"></i> Konfigurasi PPPoE Profile &amp; Rate-Limit
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Nama PPPoE Profile MikroTik</label>
+                        <input type="text" id="pkg-profile" required placeholder="prof-hemat-20m" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-500 mb-1">Rate Limit (rx/tx [burst-limit] [burst-threshold] [burst-time] [priority])</label>
+                        <input type="text" id="pkg-ratelimit" required placeholder="10M/10M 21M/21M 8M/8M 64/64" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-package')" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Batal</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white">Simpan Paket Layanan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: UPLOAD LOGO & IDENTITAS BILLING (ADMIN ONLY) ==================== -->
+    <div id="modal-branding" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden fade-in">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="font-bold text-base flex items-center gap-2"><i data-lucide="image" class="w-4 h-4 text-brand-600"></i> Custom Logo &amp; Identitas Billing</h3>
+                <button onclick="closeModal('modal-branding')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form id="form-branding" class="p-6 space-y-4">
+                <div class="flex flex-col sm:flex-row items-center gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                    <div id="branding-preview-box" class="w-20 h-20 rounded-2xl bg-brand-600 text-white flex items-center justify-center overflow-hidden shadow-md shrink-0 border border-slate-200 dark:border-slate-700">
+                        <i data-lucide="wifi" class="w-10 h-10"></i>
+                    </div>
+                    <div class="flex-1 space-y-2 text-center sm:text-left">
+                        <div class="text-xs font-bold text-slate-800 dark:text-slate-200">Upload Logo ISP / Usaha Anda</div>
+                        <p class="text-[11px] text-slate-500">Format PNG, JPG, SVG, atau WEBP (otomatis dikompres agar ringan &amp; tampil di Login, Sidebar, dan Struk Kasir).</p>
+                        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                            <label class="cursor-pointer px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm transition">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Pilih File Logo
+                                <input type="file" id="branding-logo-input" accept="image/*" class="hidden" onchange="handleLogoFileSelect(event)">
+                            </label>
+                            <button type="button" onclick="clearCustomLogo()" class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                                Hapus Logo
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Nama Brand Utama (Sidebar)</label>
+                        <input type="text" id="brand-name-input" required placeholder="G-Access" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Sub-Nama / Area (Sidebar)</label>
+                        <input type="text" id="brand-tagline-input" required placeholder="Jatirogo Network" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Judul Halaman Login &amp; Struk</label>
+                        <input type="text" id="brand-title-input" required placeholder="G-Access Jatirogo" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1">Alamat / Keterangan Struk</label>
+                        <input type="text" id="brand-address-input" required placeholder="Kec. Jatirogo, Kab. Tuban" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                    </div>
+                </div>
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
+                    <div>
+                        <div class="text-xs font-semibold text-slate-800 dark:text-slate-200">Tampilkan Logo di Struk Thermal</div>
+                        <div class="text-[11px] text-slate-500">Mencetak logo di bagian atas kwitansi kasir</div>
+                    </div>
+                    <input type="checkbox" id="brand-show-receipt" class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-branding')" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">Batal</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white">Simpan Logo &amp; Identitas</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+    <script>
+        // --- 1. INITIAL MOCK DATABASE & USER ACCOUNTS ---
+        const defaultUsers = [
+            { id: 'USR-01', username: 'admin', password: '123', name: 'Admin Jatirogo', role: 'admin', outlet: 'Kantor Pusat', active: true },
+            { id: 'USR-02', username: 'kasir1', password: '123', name: 'Kasir Loket 1', role: 'kasir', outlet: 'Loket Utama Jatirogo', active: true }
+        ];
+
+        const defaultPackages = [
+            { id: 'PKG-1', name: 'PAKET SUPER HEMAT (10 Mbps)', speed: '10 Mbps', rateLimit: '11M/11M', profile: 'prof-super-hemat-10m', price: 110000, queueType: 'FQ-Codel' },
+            { id: 'PKG-2', name: 'PAKET HEMAT (20 Mbps)', speed: '20 Mbps', rateLimit: '10M/10M 21M/21M 8M/8M 64/64', profile: 'prof-hemat-20m', price: 165000, queueType: 'FQ-Codel' },
+            { id: 'PKG-3', name: 'PAKET MANTAP (50 Mbps)', speed: '50 Mbps', rateLimit: '52M/52M', profile: 'prof-mantap-50m', price: 248000, queueType: 'FQ-Codel' },
+            { id: 'PKG-4', name: 'PAKET MANTAP (100 Mbps)', speed: '100 Mbps', rateLimit: '70M/70M 101M/101M 40M/40M 64/64', profile: 'prof-mantap-100m', price: 330000, queueType: 'FQ-Codel' }
+        ];
+
+        const defaultCustomers = [
+            { id: 'GA-1001', name: 'Ahmad Fauzi', phone: '081234567801', address: 'Ds. Wotsogo RT 01/02', pkgId: 'PKG-2', dueDay: 10, billStatus: 'LUNAS', pppoeUser: 'fauzi@jatirogo', pppoePass: 'fz1001', ip: '10.10.20.11', online: true, rxTx: '18.4 Mbps / 4.2 Mbps', uptime: '4d 12h 30m', isolated: false },
+            { id: 'GA-1002', name: 'Siti Aminah', phone: '085712349876', address: 'Ds. Sadang RT 04/01', pkgId: 'PKG-1', dueDay: 10, billStatus: 'BELUM BAYAR', pppoeUser: 'aminah@jatirogo', pppoePass: 'am1002', ip: '10.10.20.12', online: true, rxTx: '6.1 Mbps / 1.1 Mbps', uptime: '1d 05h 12m', isolated: false },
+            { id: 'GA-1003', name: 'Warkop Mas Bro', phone: '082198765432', address: 'Jl. Raya Jatirogo No. 45', pkgId: 'PKG-4', dueDay: 5, billStatus: 'TERLAMBAT', pppoeUser: 'warkopbro@jatirogo', pppoePass: 'wb1003', ip: '10.10.20.13', online: true, rxTx: '64 Kbps / 32 Kbps', uptime: '12h 44m', isolated: true },
+            { id: 'GA-1004', name: 'Budi Santoso', phone: '081355667788', address: 'Ds. Paseyan RT 03/03', pkgId: 'PKG-2', dueDay: 15, billStatus: 'LUNAS', pppoeUser: 'budi@jatirogo', pppoePass: 'bd1004', ip: '10.10.20.14', online: true, rxTx: '12.0 Mbps / 2.8 Mbps', uptime: '9d 02h 15m', isolated: false },
+            { id: 'GA-1005', name: 'Rina Marlina', phone: '085644332211', address: 'Ds. Kebonharjo RT 02/01', pkgId: 'PKG-1', dueDay: 10, billStatus: 'BELUM BAYAR', pppoeUser: 'rina@jatirogo', pppoePass: 'rn1005', ip: '10.10.20.15', online: false, rxTx: '0 bps / 0 bps', uptime: 'Offline', isolated: false },
+            { id: 'GA-1006', name: 'Hendra Wijaya', phone: '081299887766', address: 'Ds. Sugihan RT 05/02', pkgId: 'PKG-3', dueDay: 5, billStatus: 'TERLAMBAT', pppoeUser: 'hendra@jatirogo', pppoePass: 'hd1006', ip: '10.10.20.16', online: true, rxTx: '64 Kbps / 16 Kbps', uptime: '2d 18h 05m', isolated: true }
+        ];
+
+        const defaultTransactions = [
+            { trxId: 'INV-202611-001', date: '2026-11-08 09:15', custId: 'GA-1001', custName: 'Ahmad Fauzi', pkgName: 'PAKET HEMAT (20 Mbps)', amount: 165000, method: 'Tunai Loket', cashier: 'Kasir Loket 1' },
+            { trxId: 'INV-202611-002', date: '2026-11-12 14:40', custId: 'GA-1004', custName: 'Budi Santoso', pkgName: 'PAKET HEMAT (20 Mbps)', amount: 165000, method: 'Transfer BCA/BRI', cashier: 'Admin Jatirogo' }
+        ];
+
+        const defaultMikrotikConfig = {
+            identity: 'G-Access-Core-RB4011',
+            host: '192.168.68.1',
+            apiPort: '8728',
+            wgInterface: 'wg1',
+            wgPort: '34683',
+            isolirProfile: 'ISOLIR-EXPIRED',
+            isolirPool: '172.16.99.0/24',
+            redirectIp: '192.168.68.1:8080',
+            autoIsolir: true,
+            graceDays: 3,
+            cpuLoad: 14,
+            ramUsage: '312 MB / 1024 MB',
+            uptime: '48d 19h 22m'
+        };
+
+        const defaultMikrotikLogs = [
+            { time: '10:05:12', topic: 'pppoe,info', msg: 'fauzi@jatirogo logged in, 10.10.20.11' },
+            { time: '09:42:01', topic: 'firewall,isolir', msg: 'Address-list ISOLIR_NAT updated for warkopbro@jatirogo (10.10.20.13)' },
+            { time: '08:15:33', topic: 'queue,fq-codel', msg: 'FQ-Codel parent queue synced for 6 active secrets' },
+            { time: '07:00:00', topic: 'system,script', msg: 'Auto-Isolir scheduler executed: 2 overdue secrets moved to ISOLIR-EXPIRED' }
+        ];
+
+        const defaultBranding = {
+            logoDataUrl: '',
+            brandName: 'G-Access',
+            brandTagline: 'Jatirogo Network',
+            loginTitle: 'G-Access Jatirogo',
+            receiptAddress: 'Kec. Jatirogo, Kab. Tuban',
+            showOnReceipt: true
+        };
+
+        // --- 2. APPLICATION STATE ---
+        let state = {
+            currentUser: null,
+            activeTab: 'dashboard',
+            users: JSON.parse(localStorage.getItem('ga_users')) || defaultUsers,
+            packages: JSON.parse(localStorage.getItem('ga_packages')) || defaultPackages,
+            customers: JSON.parse(localStorage.getItem('ga_customers')) || defaultCustomers,
+            transactions: JSON.parse(localStorage.getItem('ga_transactions')) || defaultTransactions,
+            mikrotik: JSON.parse(localStorage.getItem('ga_mikrotik')) || defaultMikrotikConfig,
+            mtLogs: JSON.parse(localStorage.getItem('ga_mt_logs')) || defaultMikrotikLogs,
+            branding: JSON.parse(localStorage.getItem('ga_branding')) || defaultBranding,
+            tempLogoDataUrl: '',
+            searchQuery: '',
+            filterStatus: 'ALL',
+            selectedPosCustomer: ''
+        };
+
+        function saveState() {
+            localStorage.setItem('ga_users', JSON.stringify(state.users));
+            localStorage.setItem('ga_packages', JSON.stringify(state.packages));
+            localStorage.setItem('ga_customers', JSON.stringify(state.customers));
+            localStorage.setItem('ga_transactions', JSON.stringify(state.transactions));
+            localStorage.setItem('ga_mikrotik', JSON.stringify(state.mikrotik));
+            localStorage.setItem('ga_mt_logs', JSON.stringify(state.mtLogs));
+            localStorage.setItem('ga_branding', JSON.stringify(state.branding));
+        }
+
+        function applyBrandingUI() {
+            const b = state.branding || defaultBranding;
+            const loginLogo = document.getElementById('login-brand-logo');
+            const sidebarLogo = document.getElementById('sidebar-brand-logo');
+
+            if (b.logoDataUrl) {
+                if (loginLogo) {
+                    loginLogo.className = 'w-20 h-20 rounded-2xl bg-white dark:bg-slate-800 flex items-center justify-center shadow-lg mb-4 overflow-hidden border border-slate-200 dark:border-slate-700 p-1.5';
+                    loginLogo.innerHTML = `<img src="${b.logoDataUrl}" alt="Logo" class="w-full h-full object-contain">`;
+                }
+                if (sidebarLogo) {
+                    sidebarLogo.className = 'w-9 h-9 rounded-xl bg-white dark:bg-slate-800 flex items-center justify-center shadow-sm overflow-hidden shrink-0 border border-slate-200 dark:border-slate-700 p-0.5';
+                    sidebarLogo.innerHTML = `<img src="${b.logoDataUrl}" alt="Logo" class="w-full h-full object-contain">`;
+                }
+            } else {
+                if (loginLogo) {
+                    loginLogo.className = 'w-16 h-16 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-lg shadow-brand-500/30 mb-4 overflow-hidden';
+                    loginLogo.innerHTML = `<i data-lucide="wifi" class="w-9 h-9"></i>`;
+                }
+                if (sidebarLogo) {
+                    sidebarLogo.className = 'w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm overflow-hidden shrink-0';
+                    sidebarLogo.innerHTML = `<i data-lucide="wifi" class="w-5 h-5"></i>`;
+                }
+            }
+
+            const loginTitle = document.getElementById('login-brand-title');
+            const sbName = document.getElementById('sidebar-brand-name');
+            const sbTagline = document.getElementById('sidebar-brand-tagline');
+            if (loginTitle) loginTitle.textContent = b.loginTitle || 'G-Access Jatirogo';
+            if (sbName) sbName.textContent = b.brandName || 'G-Access';
+            if (sbTagline) sbTagline.textContent = b.brandTagline || 'Jatirogo Network';
+            document.title = `${b.loginTitle || 'G-Access Jatirogo'} - Billing & Isolir MikroTik`;
+            lucide.createIcons();
+        }
+
+        function addMtLog(topic, msg) {
+            const now = new Date();
+            const time = now.toTimeString().split(' ')[0];
+            state.mtLogs.unshift({ time, topic, msg });
+            if (state.mtLogs.length > 25) state.mtLogs.pop();
+            saveState();
+        }
+
+        // --- 3. AUTHENTICATION & ROLE ROUTING ---
+        document.getElementById('login-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const u = document.getElementById('login-username').value.trim().toLowerCase();
+            const p = document.getElementById('login-password').value;
+            const errBox = document.getElementById('login-error');
+            const errText = document.getElementById('login-error-text');
+
+            const matchedUser = state.users.find(acc => acc.username.toLowerCase() === u && acc.password === p);
+
+            if (!matchedUser) {
+                errText.textContent = 'Username atau password tidak sesuai.';
+                errBox.classList.remove('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            if (!matchedUser.active) {
+                errText.textContent = 'Akun kasir ini dinonaktifkan oleh Admin.';
+                errBox.classList.remove('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            errBox.classList.add('hidden');
+            state.currentUser = matchedUser;
+            state.activeTab = matchedUser.role === 'admin' ? 'dashboard' : 'kasir-pos';
+
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app-shell').classList.remove('hidden');
+            setupRoleUI();
+            renderCurrentTab();
+            showToast(`Selamat datang, ${state.currentUser.name}!`, 'success');
+        });
+
+        function logout() {
+            state.currentUser = null;
+            document.getElementById('app-shell').classList.add('hidden');
+            document.getElementById('login-screen').classList.remove('hidden');
+            document.getElementById('login-username').value = '';
+            document.getElementById('login-password').value = '';
+            document.getElementById('login-error').classList.add('hidden');
+        }
+
+        function updateSidebarRevenue() {
+            const totalPaid = state.transactions.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+            const revEl = document.getElementById('sidebar-total-revenue');
+            const cntEl = document.getElementById('sidebar-paid-count');
+            if (revEl) revEl.textContent = formatRp(totalPaid);
+            if (cntEl) cntEl.textContent = state.transactions.length + ' Lunas';
+        }
+
+        function setupRoleUI() {
+            const isAdmin = state.currentUser.role === 'admin';
+            const badgeBox = document.getElementById('role-badge-box');
+            const mtPill = document.getElementById('topbar-mikrotik-pill');
+
+            document.getElementById('user-display-name').textContent = state.currentUser.name;
+            const initials = state.currentUser.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+            document.getElementById('user-avatar').textContent = initials || (isAdmin ? 'AD' : 'KS');
+            document.getElementById('user-role-label').textContent = isAdmin ? 'Full Administrator' : (state.currentUser.outlet || 'Kasir Loket');
+
+            if (isAdmin) {
+                badgeBox.className = 'p-3 rounded-xl border border-brand-200 dark:border-brand-800/60 bg-brand-50/70 dark:bg-brand-950/30 text-xs';
+                badgeBox.innerHTML = `
+                    <div class="flex items-center justify-between font-bold text-brand-700 dark:text-brand-400">
+                        <span class="flex items-center gap-1.5"><i data-lucide="shield-check" class="w-4 h-4"></i> FULL ADMIN</span>
+                        <span class="px-1.5 py-0.5 text-[10px] rounded bg-brand-600 text-white">ALL ACCESS</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Akses penuh Billing, User Kasir &amp; RouterOS MikroTik.</p>
+                `;
+                mtPill.classList.remove('hidden');
+                mtPill.classList.add('flex');
+                const logoBtn = document.getElementById('topbar-logo-btn');
+                if (logoBtn) { logoBtn.classList.remove('hidden'); logoBtn.classList.add('flex'); }
+                document.getElementById('topbar-router-ip').textContent = `${state.mikrotik.identity.split('-').pop()} • ${state.mikrotik.host}`;
+            } else {
+                const logoBtn = document.getElementById('topbar-logo-btn');
+                if (logoBtn) { logoBtn.classList.add('hidden'); logoBtn.classList.remove('flex'); }
+                // Tampilan Kasir bersih tanpa elemen teknis MikroTik
+                badgeBox.className = 'p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 text-xs';
+                badgeBox.innerHTML = `
+                    <div class="flex items-center justify-between font-bold text-emerald-700 dark:text-emerald-400">
+                        <span class="flex items-center gap-1.5"><i data-lucide="banknote" class="w-4 h-4"></i> MODE KASIR</span>
+                        <span class="px-1.5 py-0.5 text-[10px] rounded bg-emerald-600 text-white">LOKET</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Loket pembayaran, data pelanggan &amp; PPPoE tersinkronisasi.</p>
+                `;
+                mtPill.classList.add('hidden');
+                mtPill.classList.remove('flex');
+            }
+
+            renderSidebarNav();
+            updateSidebarRevenue();
+            lucide.createIcons();
+        }
+
+        function renderSidebarNav() {
+            const isAdmin = state.currentUser.role === 'admin';
+            const nav = document.getElementById('sidebar-nav');
+
+            const adminMenus = [
+                { id: 'dashboard', label: 'Dashboard & Traffic', icon: 'layout-dashboard' },
+                { id: 'customers', label: 'Pelanggan & PPPoE', icon: 'users' },
+                { id: 'billing', label: 'Tagihan & Isolir Otomatis', icon: 'receipt' },
+                { id: 'packages', label: 'Paket & Queue FQ-Codel', icon: 'layers' },
+                { id: 'mikrotik', label: 'MikroTik RouterOS & Isolir', icon: 'router' },
+                { id: 'staff', label: 'Manajemen Akun Kasir', icon: 'user-plus' },
+                { id: 'transactions', label: 'Riwayat Transaksi', icon: 'history' }
+            ];
+
+            // Menu Kasir: termasuk Data Pelanggan & Manajemen PPPoE yang selalu tersinkronisasi dengan Admin
+            const kasirMenus = [
+                { id: 'kasir-pos', label: 'Loket Pembayaran', icon: 'credit-card' },
+                { id: 'customers', label: 'Pelanggan & PPPoE', icon: 'users' },
+                { id: 'kasir-bills', label: 'Daftar Tagihan Pelanggan', icon: 'file-text' },
+                { id: 'transactions', label: 'Riwayat Pembayaran', icon: 'history' }
+            ];
+
+            const menus = isAdmin ? adminMenus : kasirMenus;
+            nav.innerHTML = menus.map(m => {
+                const active = state.activeTab === m.id;
+                return `
+                    <button onclick="switchTab('${m.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
+                        active 
+                        ? 'bg-brand-600 text-white shadow-sm shadow-brand-600/20' 
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+                    }">
+                        <i data-lucide="${m.icon}" class="w-4 h-4"></i>
+                        <span>${m.label}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function switchTab(tabId) {
+            state.activeTab = tabId;
+            renderSidebarNav();
+            renderCurrentTab();
+            if (window.innerWidth < 1024) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+                document.getElementById('sidebar-backdrop').classList.add('hidden');
+            }
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+            document.getElementById('sidebar-backdrop').classList.toggle('hidden');
+        }
+
+        function toggleDarkMode() {
+            document.documentElement.classList.toggle('dark');
+        }
+
+        // --- 4. HELPERS ---
+        const formatRp = (num) => 'Rp ' + Number(num).toLocaleString('id-ID');
+        const getPkg = (pkgId) => state.packages.find(p => p.id === pkgId) || state.packages[0];
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                warning: 'bg-amber-600 text-white',
+                danger: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `${colors[type]} px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2.5 fade-in`;
+            el.innerHTML = `<i data-lucide="bell" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(el);
+            lucide.createIcons();
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+            document.getElementById(id).classList.remove('flex');
+        }
+
+        // --- 5. VIEW RENDERERS ---
+        function renderCurrentTab() {
+            const main = document.getElementById('main-content');
+            const titleEl = document.getElementById('page-title');
+            const subEl = document.getElementById('page-subtitle');
+            const isAdmin = state.currentUser.role === 'admin';
+
+            // Guard: Prevent Kasir from accessing Admin-only tabs (customers/PPPoE is shared & synced)
+            if (!isAdmin && ['dashboard', 'billing', 'packages', 'mikrotik', 'staff'].includes(state.activeTab)) {
+                state.activeTab = 'kasir-pos';
+            }
+
+            switch (state.activeTab) {
+                case 'dashboard':
+                    titleEl.textContent = 'Dashboard & Monitoring MikroTik';
+                    subEl.textContent = 'Ringkasan pendapatan, status pelanggan & performa router G-Access Jatirogo';
+                    renderAdminDashboard(main);
+                    break;
+                case 'customers':
+                    titleEl.textContent = 'Manajemen Pelanggan & PPPoE Secret';
+                    subEl.textContent = 'Sinkronisasi akun pelanggan dengan PPPoE Secret & IP Binding MikroTik';
+                    renderAdminCustomers(main);
+                    break;
+                case 'billing':
+                    titleEl.textContent = 'Tagihan & Kontrol Isolir MikroTik';
+                    subEl.textContent = 'Eksekusi isolir profil PPPoE / Firewall Address-List & aktivasi otomatis setelah bayar';
+                    renderAdminBilling(main);
+                    break;
+                case 'packages':
+                    titleEl.textContent = 'Paket Layanan & Profil Queue';
+                    subEl.textContent = 'Pengaturan tarif bulanan & mapping PPPoE Profile / FQ-Codel MikroTik';
+                    renderAdminPackages(main);
+                    break;
+                case 'mikrotik':
+                    titleEl.textContent = 'Konfigurasi MikroTik RouterOS & Isolir';
+                    subEl.textContent = 'Pengaturan API RouterOS v7, WireGuard VPN, Profil Isolir & Live Router Log';
+                    renderAdminMikrotik(main);
+                    break;
+                case 'staff':
+                    titleEl.textContent = 'Manajemen Akun Kasir';
+                    subEl.textContent = 'Tambah, edit password, atau nonaktifkan akun petugas kasir loket';
+                    renderAdminStaff(main);
+                    break;
+                case 'kasir-pos':
+                    titleEl.textContent = 'Loket Pembayaran Tagihan';
+                    subEl.textContent = 'Input pembayaran tagihan pelanggan dan cetak struk pembayaran';
+                    renderKasirPOS(main);
+                    break;
+                case 'kasir-bills':
+                    titleEl.textContent = 'Daftar Tagihan Pelanggan';
+                    subEl.textContent = 'Cek status pembayaran bulanan seluruh pelanggan';
+                    renderKasirBills(main);
+                    break;
+                case 'transactions':
+                    titleEl.textContent = 'Riwayat Pembayaran';
+                    subEl.textContent = 'Log transaksi pembayaran masuk dan cetak ulang struk';
+                    renderTransactions(main);
+                    break;
+            }
+            updateSidebarRevenue();
+            lucide.createIcons();
+        }
+
+        // ==================== FULL ADMIN VIEWS ====================
+        function renderAdminDashboard(container) {
+            const totalCust = state.customers.length;
+            const onlinePppoe = state.customers.filter(c => c.online).length;
+            const isolatedCount = state.customers.filter(c => c.isolated).length;
+            const totalRevenue = state.transactions.reduce((acc, t) => acc + t.amount, 0);
+
+            container.innerHTML = `
+                <!-- KPI Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 fade-in">
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-500">Pendapatan Bulan Ini</span>
+                            <div class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600"><i data-lucide="wallet" class="w-4 h-4"></i></div>
+                        </div>
+                        <div class="text-2xl font-extrabold mt-2 text-slate-900 dark:text-white">${formatRp(totalRevenue)}</div>
+                        <div class="text-[11px] text-emerald-600 font-medium mt-1">${state.transactions.length} transaksi lunas</div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-500">PPPoE Active Session</span>
+                            <div class="p-2 rounded-xl bg-brand-50 dark:bg-brand-950/60 text-brand-600"><i data-lucide="activity" class="w-4 h-4"></i></div>
+                        </div>
+                        <div class="text-2xl font-extrabold mt-2 text-slate-900 dark:text-white">${onlinePppoe} <span class="text-sm font-normal text-slate-400">/ ${totalCust} Secret</span></div>
+                        <div class="text-[11px] text-brand-600 font-medium mt-1">Queue: FQ-Codel Active</div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-500">Status Terisolir (MikroTik)</span>
+                            <div class="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600"><i data-lucide="shield-alert" class="w-4 h-4"></i></div>
+                        </div>
+                        <div class="text-2xl font-extrabold mt-2 text-rose-600">${isolatedCount} <span class="text-sm font-normal text-slate-400">Pelanggan</span></div>
+                        <div class="text-[11px] text-slate-500 mt-1">Profil: <span class="font-mono">${state.mikrotik.isolirProfile}</span></div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-500">Resource ${state.mikrotik.identity}</span>
+                            <div class="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600"><i data-lucide="cpu" class="w-4 h-4"></i></div>
+                        </div>
+                        <div class="text-2xl font-extrabold mt-2 text-slate-900 dark:text-white">CPU ${state.mikrotik.cpuLoad}%</div>
+                        <div class="text-[11px] text-slate-500 mt-1">Uptime: ${state.mikrotik.uptime}</div>
+                    </div>
+                </div>
+
+                <!-- Chart & Live MikroTik Log -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 fade-in">
+                    <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="font-bold text-sm">Traffic Aggregate Ether1-WAN &amp; Penagihan</h3>
+                                <p class="text-xs text-slate-400">Monitoring real-time throughput &amp; rasio pembayaran</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 font-mono text-xs font-semibold">WG1: ${state.mikrotik.wgPort}</span>
+                        </div>
+                        <div class="h-60">
+                            <canvas id="adminTrafficChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 text-slate-200 p-5 rounded-2xl border border-slate-800 shadow-sm flex flex-col">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="font-bold text-xs uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                                <i data-lucide="terminal" class="w-4 h-4"></i> Live MikroTik System Log
+                            </h3>
+                            <button onclick="runAutoIsolirBatch()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition">
+                                Run Auto-Isolir
+                            </button>
+                        </div>
+                        <div class="flex-1 space-y-2.5 overflow-y-auto max-h-60 font-mono text-[11px]">
+                            ${state.mtLogs.map(l => `
+                                <div class="p-2 rounded-lg bg-slate-800/80 border border-slate-700/60">
+                                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                                        <span>${l.time}</span>
+                                        <span class="text-brand-400">${l.topic}</span>
+                                    </div>
+                                    <div class="text-slate-200 mt-0.5 break-words">${l.msg}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const ctx = document.getElementById('adminTrafficChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['06:00', '08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'],
+                    datasets: [
+                        {
+                            label: 'Download RX (Mbps)',
+                            data: [42, 68, 95, 110, 105, 130, 175, 192],
+                            borderColor: '#2563eb',
+                            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                            fill: true,
+                            tension: 0.35
+                        },
+                        {
+                            label: 'Upload TX (Mbps)',
+                            data: [12, 18, 25, 30, 28, 34, 45, 51],
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.08)',
+                            fill: true,
+                            tension: 0.35
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { font: { size: 11 } } } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+        }
+
+        function renderAdminStaff(container) {
+            const kasirList = state.users.filter(u => u.role === 'kasir');
+            const adminAcc = state.users.find(u => u.role === 'admin');
+
+            container.innerHTML = `
+                <!-- Info Akun Full Admin -->
+                <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-brand-200 dark:border-brand-800/60 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4 fade-in">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+                            <i data-lucide="shield-check" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h3 class="font-bold text-sm text-slate-900 dark:text-white">${adminAcc.name}</h3>
+                                <span class="px-2 py-0.5 rounded bg-brand-100 dark:bg-brand-950 text-brand-700 dark:text-brand-300 text-[10px] font-bold">FULL ADMIN</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">Username: <span class="font-mono font-semibold text-slate-700 dark:text-slate-300">${adminAcc.username}</span> • Password: <span class="font-mono font-semibold text-slate-700 dark:text-slate-300">${adminAcc.password}</span></p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="openBrandingModal()" class="px-3.5 py-2.5 text-xs font-semibold rounded-xl border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 flex items-center justify-center gap-1.5">
+                            <i data-lucide="image" class="w-4 h-4"></i> Upload Logo Custom
+                        </button>
+                        <button onclick="openAdminAccountModal()" class="px-3.5 py-2.5 text-xs font-semibold rounded-xl border border-brand-300 dark:border-brand-700 text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-950/50 flex items-center justify-center gap-1.5">
+                            <i data-lucide="key-round" class="w-4 h-4"></i> Ganti Username &amp; Password
+                        </button>
+                        <button onclick="openStaffModal()" class="px-4 py-2.5 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center gap-1.5 shadow-sm">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Akun Kasir
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tabel Daftar Akun Kasir -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden fade-in">
+                    <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                        <div>
+                            <h3 class="font-bold text-sm">Daftar Akun Kasir Loket</h3>
+                            <p class="text-xs text-slate-400">Petugas kasir hanya memiliki akses ke Loket Pembayaran, Tagihan &amp; Cetak Struk</p>
+                        </div>
+                        <span class="text-xs font-semibold text-slate-500">${kasirList.length} Akun Kasir</span>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-slate-800/60 text-[11px] font-bold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                                    <th class="py-3.5 px-4">Nama Petugas Kasir</th>
+                                    <th class="py-3.5 px-4">Loket / Area</th>
+                                    <th class="py-3.5 px-4">Username Login</th>
+                                    <th class="py-3.5 px-4">Password</th>
+                                    <th class="py-3.5 px-4">Status</th>
+                                    <th class="py-3.5 px-4 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                                ${kasirList.length === 0 ? `
+                                    <tr>
+                                        <td colspan="6" class="py-8 text-center text-slate-400">Belum ada akun kasir. Klik "Tambah Akun Kasir" untuk membuat akun baru.</td>
+                                    </tr>
+                                ` : kasirList.map(k => `
+                                    <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                                        <td class="py-3.5 px-4">
+                                            <div class="font-bold text-slate-900 dark:text-white">${k.name}</div>
+                                            <div class="text-[10px] font-mono text-slate-400">${k.id}</div>
+                                        </td>
+                                        <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">${k.outlet || '-'}</td>
+                                        <td class="py-3.5 px-4 font-mono font-semibold text-brand-600 dark:text-brand-400">${k.username}</td>
+                                        <td class="py-3.5 px-4 font-mono text-slate-600 dark:text-slate-300">${k.password}</td>
+                                        <td class="py-3.5 px-4">
+                                            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${k.active ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'}">
+                                                ${k.active ? 'AKTIF' : 'NONAKTIF'}
+                                            </span>
+                                        </td>
+                                        <td class="py-3.5 px-4 text-right space-x-1.5">
+                                            <button onclick="openStaffModal('${k.id}')" class="px-3 py-1.5 rounded-lg bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 text-[11px] font-semibold">
+                                                Edit
+                                            </button>
+                                            <button onclick="deleteStaff('${k.id}')" class="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400 text-[11px] font-semibold">
+                                                Hapus
+                                            </button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateBrandingPreview(dataUrl) {
+            const box = document.getElementById('branding-preview-box');
+            if (!box) return;
+            if (dataUrl) {
+                box.className = 'w-20 h-20 rounded-2xl bg-white dark:bg-slate-800 flex items-center justify-center overflow-hidden shadow-md shrink-0 border border-slate-200 dark:border-slate-700 p-1.5';
+                box.innerHTML = `<img src="${dataUrl}" alt="Preview Logo" class="w-full h-full object-contain">`;
+            } else {
+                box.className = 'w-20 h-20 rounded-2xl bg-brand-600 text-white flex items-center justify-center overflow-hidden shadow-md shrink-0 border border-slate-200 dark:border-slate-700';
+                box.innerHTML = `<i data-lucide="wifi" class="w-10 h-10"></i>`;
+                lucide.createIcons();
+            }
+        }
+
+        function openBrandingModal() {
+            const b = state.branding || defaultBranding;
+            state.tempLogoDataUrl = b.logoDataUrl || '';
+            document.getElementById('brand-name-input').value = b.brandName || 'G-Access';
+            document.getElementById('brand-tagline-input').value = b.brandTagline || 'Jatirogo Network';
+            document.getElementById('brand-title-input').value = b.loginTitle || 'G-Access Jatirogo';
+            document.getElementById('brand-address-input').value = b.receiptAddress || 'Kec. Jatirogo, Kab. Tuban';
+            document.getElementById('brand-show-receipt').checked = b.showOnReceipt !== false;
+            document.getElementById('branding-logo-input').value = '';
+            updateBrandingPreview(state.tempLogoDataUrl);
+
+            const modal = document.getElementById('modal-branding');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function handleLogoFileSelect(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('File harus berupa gambar (PNG, JPG, SVG, WEBP).', 'danger');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const maxDim = 256;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    state.tempLogoDataUrl = canvas.toDataURL('image/png');
+                    updateBrandingPreview(state.tempLogoDataUrl);
+                    showToast('Logo berhasil dimuat! Klik "Simpan Logo & Identitas" untuk menerapkan.', 'info');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearCustomLogo() {
+            state.tempLogoDataUrl = '';
+            document.getElementById('branding-logo-input').value = '';
+            updateBrandingPreview('');
+            showToast('Preview logo dihapus (kembali ke ikon default).', 'info');
+        }
+
+        document.getElementById('form-branding').addEventListener('submit', (e) => {
+            e.preventDefault();
+            state.branding = {
+                logoDataUrl: state.tempLogoDataUrl,
+                brandName: document.getElementById('brand-name-input').value.trim() || 'G-Access',
+                brandTagline: document.getElementById('brand-tagline-input').value.trim() || 'Jatirogo Network',
+                loginTitle: document.getElementById('brand-title-input').value.trim() || 'G-Access Jatirogo',
+                receiptAddress: document.getElementById('brand-address-input').value.trim() || 'Kec. Jatirogo, Kab. Tuban',
+                showOnReceipt: document.getElementById('brand-show-receipt').checked
+            };
+            saveState();
+            applyBrandingUI();
+            closeModal('modal-branding');
+            showToast('Logo custom & identitas billing berhasil disimpan!', 'success');
+        });
+
+        function openAdminAccountModal() {
+            const adminAcc = state.users.find(u => u.role === 'admin');
+            if (!adminAcc) return;
+            document.getElementById('admin-edit-name').value = adminAcc.name;
+            document.getElementById('admin-edit-username').value = adminAcc.username;
+            document.getElementById('admin-edit-password').value = adminAcc.password;
+            const modal = document.getElementById('modal-admin-account');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        document.getElementById('form-admin-account').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const adminAcc = state.users.find(u => u.role === 'admin');
+            if (!adminAcc) return;
+
+            const newName = document.getElementById('admin-edit-name').value.trim();
+            const newUsername = document.getElementById('admin-edit-username').value.trim();
+            const newPassword = document.getElementById('admin-edit-password').value;
+
+            const duplicate = state.users.find(u => u.username.toLowerCase() === newUsername.toLowerCase() && u.id !== adminAcc.id);
+            if (duplicate) {
+                showToast('Username sudah dipakai akun lain!', 'danger');
+                return;
+            }
+
+            adminAcc.name = newName;
+            adminAcc.username = newUsername;
+            adminAcc.password = newPassword;
+
+            if (state.currentUser && state.currentUser.id === adminAcc.id) {
+                state.currentUser = { ...adminAcc };
+            }
+
+            saveState();
+            setupRoleUI();
+            closeModal('modal-admin-account');
+            renderCurrentTab();
+            showToast('Username & password Full Admin berhasil diperbarui!', 'success');
+        });
+
+        function openStaffModal(staffId = null) {
+            const modal = document.getElementById('modal-staff');
+            if (staffId) {
+                const s = state.users.find(u => u.id === staffId);
+                document.getElementById('modal-staff-title').textContent = 'Edit Akun Kasir';
+                document.getElementById('staff-id').value = s.id;
+                document.getElementById('staff-name').value = s.name;
+                document.getElementById('staff-outlet').value = s.outlet || '';
+                document.getElementById('staff-username').value = s.username;
+                document.getElementById('staff-password').value = s.password;
+                document.getElementById('staff-active').value = String(s.active);
+            } else {
+                document.getElementById('modal-staff-title').textContent = 'Tambah Akun Kasir Baru';
+                document.getElementById('form-staff').reset();
+                document.getElementById('staff-id').value = '';
+                document.getElementById('staff-active').value = 'true';
+            }
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        document.getElementById('form-staff').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('staff-id').value;
+            const username = document.getElementById('staff-username').value.trim();
+            const duplicate = state.users.find(u => u.username.toLowerCase() === username.toLowerCase() && u.id !== id);
+            if (duplicate) {
+                showToast('Username sudah digunakan akun lain!', 'danger');
+                return;
+            }
+
+            const payload = {
+                name: document.getElementById('staff-name').value.trim(),
+                outlet: document.getElementById('staff-outlet').value.trim(),
+                username,
+                password: document.getElementById('staff-password').value,
+                role: 'kasir',
+                active: document.getElementById('staff-active').value === 'true'
+            };
+
+            if (id) {
+                const idx = state.users.findIndex(u => u.id === id);
+                state.users[idx] = { ...state.users[idx], ...payload };
+                showToast('Data akun kasir berhasil diperbarui!', 'success');
+            } else {
+                const newId = 'USR-' + String(state.users.length + 1).padStart(2, '0');
+                state.users.push({ id: newId, ...payload });
+                showToast(`Akun kasir "${payload.username}" berhasil dibuat!`, 'success');
+            }
+
+            saveState();
+            closeModal('modal-staff');
+            renderCurrentTab();
+        });
+
+        function deleteStaff(staffId) {
+            const s = state.users.find(u => u.id === staffId);
+            if (!s || s.role === 'admin') return;
+            state.users = state.users.filter(u => u.id !== staffId);
+            saveState();
+            renderCurrentTab();
+            showToast(`Akun kasir ${s.name} telah dihapus.`, 'warning');
+        }
+
+        function renderAdminCustomers(container) {
+            const filtered = state.customers.filter(c =>
+                c.name.toLowerCase().includes(state.searchQuery.toLowerCase()) ||
+                c.pppoeUser.toLowerCase().includes(state.searchQuery.toLowerCase()) ||
+                c.id.toLowerCase().includes(state.searchQuery.toLowerCase())
+            );
+
+            container.innerHTML = `
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden fade-in">
+                    <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="relative flex-1 max-w-sm">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5"></i>
+                            <input type="text" value="${state.searchQuery}" oninput="state.searchQuery=this.value; renderCurrentTab()" placeholder="Cari nama, ID, atau PPPoE secret..." class="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 outline-none">
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="exportCustomersExcel()" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Excel
+                            </button>
+                            <button onclick="openCustomerModal()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white flex items-center gap-1.5 shadow-sm">
+                                <i data-lucide="plus" class="w-4 h-4"></i> Tambah Pelanggan
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-slate-800/60 text-[11px] font-bold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                                    <th class="py-3.5 px-4">Pelanggan</th>
+                                    <th class="py-3.5 px-4">PPPoE Secret &amp; IP</th>
+                                    <th class="py-3.5 px-4">Paket &amp; Profile</th>
+                                    <th class="py-3.5 px-4">Status Sesi MikroTik</th>
+                                    <th class="py-3.5 px-4 text-right">Aksi Router</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                                ${filtered.map(c => {
+                                    const pkg = getPkg(c.pkgId);
+                                    return `
+                                        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                                            <td class="py-3.5 px-4">
+                                                <div class="font-bold text-slate-900 dark:text-white">${c.name} <span class="text-[10px] font-mono text-slate-400">(${c.id})</span></div>
+                                                <div class="text-[11px] text-slate-500">${c.address} • ${c.phone}</div>
+                                            </td>
+                                            <td class="py-3.5 px-4 font-mono">
+                                                <div class="text-brand-600 dark:text-brand-400 font-semibold">${c.pppoeUser}</div>
+                                                <div class="text-[11px] text-slate-400">IP: ${c.ip || 'Dynamic Pool'}</div>
+                                            </td>
+                                            <td class="py-3.5 px-4">
+                                                <div class="font-semibold">${pkg.name} • <span class="text-emerald-600 dark:text-emerald-400">${formatRp(pkg.price)}</span></div>
+                                                <div class="text-[11px] font-mono text-slate-500">Profile: ${c.isolated ? `<span class="text-rose-600 font-bold">${state.mikrotik.isolirProfile}</span>` : pkg.profile}</div>
+                                                <div class="text-[10px] font-mono text-slate-400">Limit: ${pkg.rateLimit}</div>
+                                            </td>
+                                            <td class="py-3.5 px-4">
+                                                <div class="flex items-center gap-1.5">
+                                                    <span class="w-2 h-2 rounded-full ${c.online ? 'bg-emerald-500' : 'bg-slate-400'}"></span>
+                                                    <span class="font-semibold ${c.online ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">${c.online ? 'Active' : 'Offline'}</span>
+                                                    ${c.isolated ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-[10px] font-bold">ISOLIR</span>' : ''}
+                                                </div>
+                                                <div class="text-[11px] font-mono text-slate-400 mt-0.5">${c.rxTx}</div>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-right space-x-1">
+                                                <button onclick="kickPppoeSession('${c.id}')" title="Reconnect PPPoE Active Session" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold">
+                                                    Kick Session
+                                                </button>
+                                                <button onclick="openCustomerModal('${c.id}')" class="px-2.5 py-1.5 rounded-lg bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 text-[11px] font-semibold">
+                                                    Edit
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderAdminBilling(container) {
+            container.innerHTML = `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 fade-in">
+                    <div class="flex items-center gap-2 text-xs">
+                        <span class="font-bold text-slate-700 dark:text-slate-300">Filter Status:</span>
+                        ${['ALL', 'LUNAS', 'BELUM BAYAR', 'TERLAMBAT'].map(st => `
+                            <button onclick="state.filterStatus='${st}'; renderCurrentTab()" class="px-3 py-1.5 rounded-xl font-semibold transition ${
+                                state.filterStatus === st ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                            }">${st}</button>
+                        `).join('')}
+                    </div>
+                    <button onclick="runAutoIsolirBatch()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                        <i data-lucide="shield-ban" class="w-4 h-4"></i> Eksekusi Isolir Massal (Jatuh Tempo)
+                    </button>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden fade-in">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-slate-800/60 text-[11px] font-bold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                                    <th class="py-3.5 px-4">Pelanggan</th>
+                                    <th class="py-3.5 px-4">Tagihan</th>
+                                    <th class="py-3.5 px-4">Jatuh Tempo</th>
+                                    <th class="py-3.5 px-4">Status Bayar</th>
+                                    <th class="py-3.5 px-4">Status MikroTik</th>
+                                    <th class="py-3.5 px-4 text-right">Kontrol Billing &amp; Isolir</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                                ${state.customers
+                                    .filter(c => state.filterStatus === 'ALL' || c.billStatus === state.filterStatus)
+                                    .map(c => {
+                                        const pkg = getPkg(c.pkgId);
+                                        const badgeColor = c.billStatus === 'LUNAS'
+                                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                                            : c.billStatus === 'TERLAMBAT'
+                                            ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                                            : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300';
+                                        return `
+                                            <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                                                <td class="py-3.5 px-4">
+                                                    <div class="font-bold">${c.name}</div>
+                                                    <div class="text-[11px] font-mono text-slate-400">${c.pppoeUser}</div>
+                                                </td>
+                                                <td class="py-3.5 px-4 font-bold">${formatRp(pkg.price)}</td>
+                                                <td class="py-3.5 px-4">Tgl ${c.dueDay} / bln</td>
+                                                <td class="py-3.5 px-4">
+                                                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${badgeColor}">${c.billStatus}</span>
+                                                </td>
+                                                <td class="py-3.5 px-4 font-mono text-[11px]">
+                                                    ${c.isolated 
+                                                        ? `<span class="text-rose-600 font-bold flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5"></i> ${state.mikrotik.isolirProfile}</span>` 
+                                                        : `<span class="text-emerald-600 font-semibold flex items-center gap-1"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> ${pkg.profile}</span>`}
+                                                </td>
+                                                <td class="py-3.5 px-4 text-right space-x-1.5">
+                                                    ${c.billStatus !== 'LUNAS' ? `
+                                                        <button onclick="processPayment('${c.id}', 'Admin Direct')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">
+                                                            Lunasi &amp; Buka Isolir
+                                                        </button>
+                                                    ` : ''}
+                                                    <button onclick="toggleIsolirManual('${c.id}')" class="px-3 py-1.5 rounded-lg border ${c.isolated ? 'border-emerald-500 text-emerald-600' : 'border-rose-500 text-rose-600'} text-[11px] font-semibold">
+                                                        ${c.isolated ? 'Buka Isolir' : 'Isolir Sekarang'}
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderAdminPackages(container) {
+            container.innerHTML = `
+                <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 fade-in">
+                    <div>
+                        <h3 class="font-bold text-sm text-slate-900 dark:text-white">Daftar Paket Layanan Internet (${state.packages.length} Paket)</h3>
+                        <p class="text-xs text-slate-500">Ubah nama paket, tarif bulanan, PPPoE profile, atau limit bandwidth MikroTik kapan saja</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="resetDefaultPackages()" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-1.5">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Default
+                        </button>
+                        <button onclick="openPackageModal()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white flex items-center gap-1.5 shadow-sm">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Tambah Paket Baru
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5 fade-in">
+                    ${state.packages.map(p => `
+                        <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <span class="px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950 text-brand-600 dark:text-brand-400 font-mono text-xs font-bold">${p.speed}</span>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-xs font-mono text-slate-400 mr-1">Queue: ${p.queueType}</span>
+                                        <button onclick="openPackageModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-brand-50 hover:bg-brand-100 dark:bg-brand-950 dark:hover:bg-brand-900 text-brand-600 dark:text-brand-400 text-[11px] font-semibold inline-flex items-center gap-1 transition">
+                                            <i data-lucide="pencil" class="w-3 h-3"></i> Edit
+                                        </button>
+                                        ${state.packages.length > 1 ? `
+                                            <button onclick="deletePackage('${p.id}')" title="Hapus Paket" class="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 transition">
+                                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                                <h3 class="text-base font-bold mt-3 text-slate-900 dark:text-white">${p.name}</h3>
+                                <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">${formatRp(p.price)}<span class="text-xs font-normal text-slate-400"> / bulan</span></div>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-slate-500">PPPoE Profile MikroTik:</span>
+                                    <span class="font-mono font-semibold text-brand-600 dark:text-brand-400">${p.profile}</span>
+                                </div>
+                                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70">
+                                    <div class="text-[10px] font-semibold uppercase text-slate-400 mb-0.5">Rate Limit (rx/tx &amp; Burst):</div>
+                                    <div class="font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400 break-all">${p.rateLimit}</div>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function openPackageModal(pkgId = null) {
+            const modal = document.getElementById('modal-package');
+            if (pkgId) {
+                const p = state.packages.find(x => x.id === pkgId);
+                if (!p) return;
+                document.getElementById('modal-pkg-title').innerHTML = '<i data-lucide="layers" class="w-4 h-4 text-brand-600"></i> Edit Paket Layanan &amp; Limit MikroTik';
+                document.getElementById('pkg-id').value = p.id;
+                document.getElementById('pkg-name').value = p.name;
+                document.getElementById('pkg-speed').value = p.speed;
+                document.getElementById('pkg-price').value = p.price;
+                document.getElementById('pkg-queue').value = p.queueType || 'FQ-Codel';
+                document.getElementById('pkg-profile').value = p.profile;
+                document.getElementById('pkg-ratelimit').value = p.rateLimit;
+            } else {
+                document.getElementById('modal-pkg-title').innerHTML = '<i data-lucide="plus-circle" class="w-4 h-4 text-brand-600"></i> Tambah Paket Layanan Baru';
+                document.getElementById('form-package').reset();
+                document.getElementById('pkg-id').value = '';
+                document.getElementById('pkg-queue').value = 'FQ-Codel';
+            }
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        document.getElementById('form-package').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('pkg-id').value;
+            const payload = {
+                name: document.getElementById('pkg-name').value.trim(),
+                speed: document.getElementById('pkg-speed').value.trim(),
+                price: Number(document.getElementById('pkg-price').value),
+                queueType: document.getElementById('pkg-queue').value,
+                profile: document.getElementById('pkg-profile').value.trim(),
+                rateLimit: document.getElementById('pkg-ratelimit').value.trim()
+            };
+
+            if (id) {
+                const idx = state.packages.findIndex(p => p.id === id);
+                if (idx !== -1) {
+                    state.packages[idx] = { ...state.packages[idx], ...payload };
+                    addMtLog('ppp,profile', `Updated PPPoE profile ${payload.profile} (rate-limit=${payload.rateLimit})`);
+                    showToast(`Paket "${payload.name}" berhasil diperbarui!`, 'success');
+                }
+            } else {
+                const newId = 'PKG-' + Date.now().toString().slice(-4);
+                state.packages.push({ id: newId, ...payload });
+                addMtLog('ppp,profile', `Added PPPoE profile ${payload.profile} (rate-limit=${payload.rateLimit})`);
+                showToast(`Paket baru "${payload.name}" berhasil ditambahkan!`, 'success');
+            }
+
+            saveState();
+            closeModal('modal-package');
+            renderCurrentTab();
+        });
+
+        function deletePackage(pkgId) {
+            const p = state.packages.find(x => x.id === pkgId);
+            if (!p) return;
+            const inUse = state.customers.some(c => c.pkgId === pkgId);
+            if (inUse) {
+                showToast(`Paket "${p.name}" sedang dipakai pelanggan, pindahkan paket pelanggan terlebih dahulu.`, 'warning');
+                return;
+            }
+            state.packages = state.packages.filter(x => x.id !== pkgId);
+            saveState();
+            renderCurrentTab();
+            showToast(`Paket "${p.name}" telah dihapus.`, 'warning');
+        }
+
+        function resetDefaultPackages() {
+            state.packages = JSON.parse(JSON.stringify(defaultPackages));
+            saveState();
+            renderCurrentTab();
+            showToast('Daftar paket layanan dikembalikan ke pengaturan default.', 'info');
+        }
+
+        function renderAdminMikrotik(container) {
+            const mt = state.mikrotik;
+            container.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 fade-in">
+                    <form id="form-mikrotik" class="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                            <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="server" class="w-4 h-4 text-brand-600"></i> Koneksi RouterOS v7 &amp; WireGuard</h3>
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">API CONNECTED</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Router Identity</label>
+                                <input type="text" id="mt-identity" value="${mt.identity}" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">IP Address / VPN Tunnel</label>
+                                <input type="text" id="mt-host" value="${mt.host}" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">API Port</label>
+                                <input type="text" id="mt-api" value="${mt.apiPort}" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">WireGuard IF</label>
+                                <input type="text" id="mt-wgif" value="${mt.wgInterface}" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">WG Listen Port</label>
+                                <input type="text" id="mt-wgport" value="${mt.wgPort}" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">PPPoE Profile Isolir</label>
+                                <input type="text" id="mt-isolir-prof" value="${mt.isolirProfile}" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-500 mb-1">Redirect Halaman Isolir</label>
+                                <input type="text" id="mt-redirect" value="${mt.redirectIp}" class="w-full px-3 py-2 text-xs font-mono rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                            </div>
+                        </div>
+                        <div class="pt-2 flex justify-end gap-2">
+                            <button type="button" onclick="testMikrotikPing()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-700">Test API Ping</button>
+                            <button type="submit" class="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-600 text-white">Simpan Konfigurasi</button>
+                        </div>
+                    </form>
+
+                    <!-- Generated RouterOS Script Preview -->
+                    <div class="bg-slate-900 text-slate-200 p-6 rounded-2xl border border-slate-800 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-xs uppercase tracking-wider text-brand-400">RouterOS v7 Isolir &amp; FQ-Codel Script</h3>
+                            <button onclick="copyRosScript()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold">Copy Script</button>
+                        </div>
+                        <pre id="ros-script-box" class="text-[11px] font-mono text-emerald-300 bg-slate-950 p-4 rounded-xl overflow-x-auto leading-relaxed">/ppp profile
+add name="${mt.isolirProfile}" local-address=172.16.99.1 remote-address=pool-isolir rate-limit="64k/64k" address-list="ISOLIR_NAT"
+
+/ip firewall nat
+add chain=dstnat src-address-list=ISOLIR_NAT protocol=tcp dst-port=80,443 action=dst-nat to-addresses=${mt.redirectIp.split(':')[0]} to-ports=${mt.redirectIp.split(':')[1] || '8080'} comment="Redirect Halaman Isolir G-Access"
+
+/queue type
+add name="fq-codel-jatirogo" kind=fq-codel codel-limit=1000 codel-interval=100ms codel-target=5ms</pre>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('form-mikrotik').addEventListener('submit', (e) => {
+                e.preventDefault();
+                state.mikrotik.identity = document.getElementById('mt-identity').value;
+                state.mikrotik.host = document.getElementById('mt-host').value;
+                state.mikrotik.apiPort = document.getElementById('mt-api').value;
+                state.mikrotik.wgInterface = document.getElementById('mt-wgif').value;
+                state.mikrotik.wgPort = document.getElementById('mt-wgport').value;
+                state.mikrotik.isolirProfile = document.getElementById('mt-isolir-prof').value;
+                state.mikrotik.redirectIp = document.getElementById('mt-redirect').value;
+                saveState();
+                setupRoleUI();
+                addMtLog('system,info', `Konfigurasi RouterOS diperbarui (${state.mikrotik.host})`);
+                showToast('Konfigurasi MikroTik berhasil disimpan!', 'success');
+                renderCurrentTab();
+            });
+        }
+
+        // ==================== KASIR VIEWS (BERSIH TANPA MIKROTIK) ====================
+        function renderKasirPOS(container) {
+            const unpaidCustomers = state.customers.filter(c => c.billStatus !== 'LUNAS');
+            const selectedCust = state.customers.find(c => c.id === state.selectedPosCustomer) || unpaidCustomers[0];
+            if (selectedCust && !state.selectedPosCustomer) {
+                state.selectedPosCustomer = selectedCust.id;
+            }
+            const pkg = selectedCust ? getPkg(selectedCust.pkgId) : null;
+
+            const todayTrx = state.transactions.length;
+            const todayIncome = state.transactions.reduce((sum, t) => sum + t.amount, 0);
+
+            container.innerHTML = `
+                <!-- Ringkasan Kasir Sederhana -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 fade-in">
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <span class="text-xs font-semibold text-slate-500">Total Penerimaan Kasir</span>
+                        <div class="text-2xl font-extrabold text-emerald-600 mt-1">${formatRp(todayIncome)}</div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <span class="text-xs font-semibold text-slate-500">Transaksi Lunas</span>
+                        <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">${todayTrx} <span class="text-xs font-normal text-slate-400">Kwitansi</span></div>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <span class="text-xs font-semibold text-slate-500">Pelanggan Belum Bayar</span>
+                        <div class="text-2xl font-extrabold text-amber-600 mt-1">${unpaidCustomers.length} <span class="text-xs font-normal text-slate-400">Pelanggan</span></div>
+                    </div>
+                </div>
+
+                <!-- Form Loket Pembayaran -->
+                <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 fade-in">
+                    <div class="lg:col-span-3 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+                        <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                            <i data-lucide="credit-card" class="w-5 h-5 text-emerald-600"></i>
+                            <h3 class="font-bold text-sm">Input Pembayaran Tagihan Internet</h3>
+                        </div>
+
+                        ${unpaidCustomers.length === 0 ? `
+                            <div class="p-8 text-center text-slate-500 text-sm">
+                                <i data-lucide="check-circle" class="w-10 h-10 text-emerald-500 mx-auto mb-2"></i>
+                                Semua tagihan pelanggan bulan ini sudah lunas!
+                            </div>
+                        ` : `
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-500 mb-1.5">Pilih Pelanggan (Belum Lunas)</label>
+                                    <select onchange="state.selectedPosCustomer=this.value; renderCurrentTab()" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 font-medium">
+                                        ${unpaidCustomers.map(c => `
+                                            <option value="${c.id}" ${c.id === selectedCust.id ? 'selected' : ''}>
+                                                ${c.id} - ${c.name} (${c.address})
+                                            </option>
+                                        `).join('')}
+                                    </select>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-500 mb-1.5">Metode Pembayaran</label>
+                                        <select id="pos-method" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                            <option value="Tunai Loket">Tunai di Loket</option>
+                                            <option value="Transfer Bank">Transfer Bank (BRI / BCA / Mandiri)</option>
+                                            <option value="QRIS / E-Wallet">QRIS / Dana / OVO</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-semibold text-slate-500 mb-1.5">Nominal Diterima (Rp)</label>
+                                        <input type="number" id="pos-cash" value="${pkg.price}" oninput="updatePosChange(${pkg.price})" class="w-full px-3.5 py-2.5 text-sm font-bold rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
+                                    </div>
+                                </div>
+
+                                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between text-xs">
+                                    <span class="text-slate-500 font-medium">Kembalian Tunai:</span>
+                                    <span id="pos-change-label" class="text-base font-extrabold text-slate-900 dark:text-white">Rp 0</span>
+                                </div>
+
+                                <button onclick="submitKasirPayment('${selectedCust.id}')" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition">
+                                    <i data-lucide="check-circle-2" class="w-4 h-4"></i> Proses Pembayaran &amp; Cetak Struk
+                                </button>
+                            </div>
+                        `}
+                    </div>
+
+                    <!-- Rincian Tagihan Terpilih (Tanpa Info Teknis Router) -->
+                    <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                        ${selectedCust ? `
+                            <div>
+                                <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Rincian Tagihan Pelanggan</div>
+                                <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 space-y-2.5 text-xs">
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-500">ID Pelanggan</span>
+                                        <span class="font-bold font-mono">${selectedCust.id}</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-500">Nama Pelanggan</span>
+                                        <span class="font-bold">${selectedCust.name}</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-500">Alamat</span>
+                                        <span class="font-medium text-right">${selectedCust.address}</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-500">Paket Layanan</span>
+                                        <span class="font-semibold">${pkg.name}</span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-slate-500">Status Tagihan</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${selectedCust.billStatus === 'TERLAMBAT' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${selectedCust.billStatus}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mt-6 pt-4 border-t border-slate-200 dark:border-slate-800 flex items-baseline justify-between">
+                                <span class="text-xs font-semibold text-slate-500">Total Tagihan</span>
+                                <span class="text-2xl font-extrabold text-brand-600 dark:text-brand-400">${formatRp(pkg.price)}</span>
+                            </div>
+                        ` : `
+                            <div class="text-xs text-slate-400 text-center my-auto">Tidak ada tagihan tertunda.</div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderKasirBills(container) {
+            const filtered = state.customers.filter(c =>
+                c.name.toLowerCase().includes(state.searchQuery.toLowerCase()) ||
+                c.id.toLowerCase().includes(state.searchQuery.toLowerCase()) ||
+                c.address.toLowerCase().includes(state.searchQuery.toLowerCase())
+            );
+
+            container.innerHTML = `
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden fade-in">
+                    <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="relative flex-1 max-w-sm">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-2.5"></i>
+                            <input type="text" value="${state.searchQuery}" oninput="state.searchQuery=this.value; renderCurrentTab()" placeholder="Cari nama, ID pelanggan, atau alamat..." class="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-slate-800/60 text-[11px] font-bold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                                    <th class="py-3.5 px-4">ID &amp; Nama Pelanggan</th>
+                                    <th class="py-3.5 px-4">Alamat</th>
+                                    <th class="py-3.5 px-4">Paket Layanan</th>
+                                    <th class="py-3.5 px-4">Nominal Tagihan</th>
+                                    <th class="py-3.5 px-4">Status Pembayaran</th>
+                                    <th class="py-3.5 px-4 text-right">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                                ${filtered.map(c => {
+                                    const pkg = getPkg(c.pkgId);
+                                    const badgeColor = c.billStatus === 'LUNAS'
+                                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                                        : c.billStatus === 'TERLAMBAT'
+                                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                                        : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300';
+                                    return `
+                                        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                                            <td class="py-3.5 px-4">
+                                                <div class="font-bold text-slate-900 dark:text-white">${c.name}</div>
+                                                <div class="text-[11px] font-mono text-slate-400">${c.id} • ${c.phone}</div>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">${c.address}</td>
+                                            <td class="py-3.5 px-4 font-medium">${pkg.name}</td>
+                                            <td class="py-3.5 px-4 font-bold">${formatRp(pkg.price)}</td>
+                                            <td class="py-3.5 px-4">
+                                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${badgeColor}">${c.billStatus}</span>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-right">
+                                                ${c.billStatus !== 'LUNAS' ? `
+                                                    <button onclick="state.selectedPosCustomer='${c.id}'; switchTab('kasir-pos')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">
+                                                        Bayar Sekarang
+                                                    </button>
+                                                ` : `
+                                                    <span class="text-[11px] text-emerald-600 font-semibold">Sudah Lunas</span>
+                                                `}
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderTransactions(container) {
+            const totalPaid = state.transactions.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+            container.innerHTML = `
+                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden fade-in">
+                    <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-bold text-sm">Log Transaksi Pembayaran</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Total Pendapatan Sudah Bayar: <span class="font-extrabold text-emerald-600 dark:text-emerald-400">${formatRp(totalPaid)}</span> (${state.transactions.length} Transaksi Lunas)</p>
+                        </div>
+                        <button onclick="exportTransactionsExcel()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-sm">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export Laporan Excel
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 dark:bg-slate-800/60 text-[11px] font-bold uppercase text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                                    <th class="py-3.5 px-4">No. Kwitansi</th>
+                                    <th class="py-3.5 px-4">Waktu Bayar</th>
+                                    <th class="py-3.5 px-4">Pelanggan</th>
+                                    <th class="py-3.5 px-4">Paket</th>
+                                    <th class="py-3.5 px-4">Metode</th>
+                                    <th class="py-3.5 px-4">Nominal</th>
+                                    <th class="py-3.5 px-4">Petugas</th>
+                                    <th class="py-3.5 px-4 text-right">Struk</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                                ${state.transactions.map(t => `
+                                    <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                                        <td class="py-3.5 px-4 font-mono font-bold text-brand-600 dark:text-brand-400">${t.trxId}</td>
+                                        <td class="py-3.5 px-4 text-slate-500">${t.date}</td>
+                                        <td class="py-3.5 px-4 font-semibold">${t.custName} <span class="text-[10px] text-slate-400">(${t.custId})</span></td>
+                                        <td class="py-3.5 px-4">${t.pkgName}</td>
+                                        <td class="py-3.5 px-4">${t.method}</td>
+                                        <td class="py-3.5 px-4 font-bold text-emerald-600">${formatRp(t.amount)}</td>
+                                        <td class="py-3.5 px-4 text-slate-500">${t.cashier}</td>
+                                        <td class="py-3.5 px-4 text-right">
+                                            <button onclick="printReceipt('${t.trxId}')" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold inline-flex items-center gap-1">
+                                                <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak Struk
+                                            </button>
+                                        </td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- 6. BUSINESS & MIKROTIK ACTIONS ---
+        function updatePosChange(price) {
+            const cash = Number(document.getElementById('pos-cash').value) || 0;
+            const change = Math.max(0, cash - price);
+            document.getElementById('pos-change-label').textContent = formatRp(change);
+        }
+
+        function submitKasirPayment(custId) {
+            const method = document.getElementById('pos-method').value;
+            const trx = processPayment(custId, method);
+            state.selectedPosCustomer = '';
+            renderCurrentTab();
+            if (trx) printReceipt(trx.trxId);
+        }
+
+        function processPayment(custId, method = 'Tunai Loket') {
+            const cust = state.customers.find(c => c.id === custId);
+            if (!cust) return null;
+            const pkg = getPkg(cust.pkgId);
+
+            cust.billStatus = 'LUNAS';
+            const wasIsolated = cust.isolated;
+            cust.isolated = false;
+
+            const now = new Date();
+            const dateStr = now.toISOString().slice(0, 10) + ' ' + now.toTimeString().slice(0, 5);
+            const trxId = 'INV-' + now.getFullYear() + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(state.transactions.length + 1).padStart(3, '0');
+
+            const newTrx = {
+                trxId,
+                date: dateStr,
+                custId: cust.id,
+                custName: cust.name,
+                pkgName: pkg.name,
+                amount: pkg.price,
+                method,
+                cashier: state.currentUser.name
+            };
+            state.transactions.unshift(newTrx);
+
+            if (wasIsolated) {
+                addMtLog('pppoe,un-isolir', `Payment ${trxId}: ${cust.pppoeUser} restored to profile ${pkg.profile}`);
+            } else {
+                addMtLog('billing,paid', `Payment ${trxId} recorded for ${cust.name}`);
+            }
+
+            saveState();
+            renderCurrentTab();
+
+            if (state.currentUser.role === 'admin') {
+                showToast(`Tagihan ${cust.name} lunas & profil MikroTik dikembalikan ke ${pkg.profile}!`, 'success');
+            } else {
+                showToast(`Pembayaran ${cust.name} berhasil dicatat!`, 'success');
+            }
+            return newTrx;
+        }
+
+        function toggleIsolirManual(custId) {
+            const cust = state.customers.find(c => c.id === custId);
+            if (!cust) return;
+            const pkg = getPkg(cust.pkgId);
+            cust.isolated = !cust.isolated;
+            if (cust.isolated) {
+                cust.rxTx = '64 Kbps / 32 Kbps';
+                addMtLog('firewall,isolir', `Manual isolir: ${cust.pppoeUser} switched to ${state.mikrotik.isolirProfile}`);
+                showToast(`${cust.name} dipindahkan ke profil ${state.mikrotik.isolirProfile}`, 'warning');
+            } else {
+                cust.rxTx = '15.2 Mbps / 3.4 Mbps';
+                addMtLog('pppoe,info', `Manual un-isolir: ${cust.pppoeUser} restored to ${pkg.profile}`);
+                showToast(`Isolir ${cust.name} dibuka (${pkg.profile})`, 'success');
+            }
+            saveState();
+            renderCurrentTab();
+        }
+
+        function runAutoIsolirBatch() {
+            let count = 0;
+            state.customers.forEach(c => {
+                if (c.billStatus === 'TERLAMBAT' && !c.isolated) {
+                    c.isolated = true;
+                    c.rxTx = '64 Kbps / 32 Kbps';
+                    count++;
+                }
+            });
+            addMtLog('system,script', `Batch Auto-Isolir dijalankan: ${count} pelanggan baru diisolir ke ${state.mikrotik.isolirProfile}`);
+            saveState();
+            renderCurrentTab();
+            showToast(`Sinkronisasi Isolir MikroTik selesai (${count} pelanggan diisolir).`, 'info');
+        }
+
+        function kickPppoeSession(custId) {
+            const cust = state.customers.find(c => c.id === custId);
+            if (!cust) return;
+            cust.online = true;
+            cust.uptime = '0d 00h 01m';
+            addMtLog('pppoe,info', `Active session kicked for ${cust.pppoeUser} -> re-authenticated`);
+            saveState();
+            renderCurrentTab();
+            showToast(`Sesi PPPoE ${cust.pppoeUser} di-reset pada MikroTik.`, 'info');
+        }
+
+        function testMikrotikPing() {
+            addMtLog('api,debug', `Ping RouterOS API ${state.mikrotik.host}:${state.mikrotik.apiPort} -> Reply 2ms`);
+            showToast(`RouterOS ${state.mikrotik.host} merespons dalam 2ms!`, 'success');
+            renderCurrentTab();
+        }
+
+        function copyRosScript() {
+            const text = document.getElementById('ros-script-box').textContent;
+            navigator.clipboard.writeText(text);
+            showToast('Script RouterOS v7 disalin ke clipboard!', 'success');
+        }
+
+        // --- 7. CUSTOMER MODAL (ADMIN) ---
+        function openCustomerModal(custId = null) {
+            const modal = document.getElementById('modal-customer');
+            const select = document.getElementById('cust-package');
+            select.innerHTML = state.packages.map(p => `<option value="${p.id}">${p.name} - ${formatRp(p.price)}</option>`).join('');
+
+            if (custId) {
+                const c = state.customers.find(x => x.id === custId);
+                document.getElementById('modal-cust-title').textContent = 'Edit Pelanggan & PPPoE Secret';
+                document.getElementById('cust-id').value = c.id;
+                document.getElementById('cust-name').value = c.name;
+                document.getElementById('cust-phone').value = c.phone;
+                document.getElementById('cust-address').value = c.address;
+                document.getElementById('cust-package').value = c.pkgId;
+                document.getElementById('cust-due').value = c.dueDay;
+                document.getElementById('cust-pppoe-user').value = c.pppoeUser;
+                document.getElementById('cust-pppoe-pass').value = c.pppoePass;
+                document.getElementById('cust-ip').value = c.ip;
+            } else {
+                document.getElementById('modal-cust-title').textContent = 'Tambah Pelanggan & PPPoE Secret';
+                document.getElementById('form-customer').reset();
+                document.getElementById('cust-id').value = '';
+            }
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        document.getElementById('form-customer').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('cust-id').value;
+            const data = {
+                name: document.getElementById('cust-name').value,
+                phone: document.getElementById('cust-phone').value,
+                address: document.getElementById('cust-address').value,
+                pkgId: document.getElementById('cust-package').value,
+                dueDay: Number(document.getElementById('cust-due').value),
+                pppoeUser: document.getElementById('cust-pppoe-user').value,
+                pppoePass: document.getElementById('cust-pppoe-pass').value,
+                ip: document.getElementById('cust-ip').value || '10.10.20.' + (10 + state.customers.length + 1)
+            };
+
+            if (id) {
+                const idx = state.customers.findIndex(c => c.id === id);
+                state.customers[idx] = { ...state.customers[idx], ...data };
+                addMtLog('pppoe,secret', `Updated PPPoE secret ${data.pppoeUser}`);
+                showToast('Data pelanggan & PPPoE secret diperbarui!', 'success');
+            } else {
+                const newId = 'GA-' + (1001 + state.customers.length);
+                state.customers.push({
+                    id: newId,
+                    ...data,
+                    billStatus: 'BELUM BAYAR',
+                    online: true,
+                    rxTx: '1.2 Mbps / 0.4 Mbps',
+                    uptime: '0d 00h 05m',
+                    isolated: false
+                });
+                addMtLog('pppoe,secret', `Added new PPPoE secret ${data.pppoeUser} (${data.ip})`);
+                showToast('Pelanggan baru ditambahkan & disinkronkan ke MikroTik!', 'success');
+            }
+            saveState();
+            closeModal('modal-customer');
+            renderCurrentTab();
+        });
+
+        // --- 8. PRINT RECEIPT & EXCEL EXPORT ---
+        function printReceipt(trxId) {
+            const trx = state.transactions.find(t => t.trxId === trxId);
+            if (!trx) return;
+            const b = state.branding || defaultBranding;
+            const logoHtml = (b.logoDataUrl && b.showOnReceipt !== false)
+                ? `<img src="${b.logoDataUrl}" alt="Logo" style="max-height:42px; max-width:140px; margin:0 auto 4px auto; display:block; object-fit:contain;" />`
+                : '';
+            const area = document.getElementById('print-receipt-area');
+            area.innerHTML = `
+                <div style="text-align:center; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
+                    ${logoHtml}
+                    <strong style="font-size:14px;">${(b.loginTitle || 'G-ACCESS JATIROGO').toUpperCase()}</strong><br/>
+                    <span>Layanan Internet Fiber Optik</span><br/>
+                    <span>${b.receiptAddress || 'Kec. Jatirogo, Kab. Tuban'}</span>
+                </div>
+                <div style="margin-bottom: 8px;">
+                    <div>No. Nota : ${trx.trxId}</div>
+                    <div>Tanggal  : ${trx.date}</div>
+                    <div>Kasir    : ${trx.cashier}</div>
+                </div>
+                <div style="border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 8px 0; margin-bottom: 8px;">
+                    <div>ID Pel   : ${trx.custId}</div>
+                    <div>Nama     : ${trx.custName}</div>
+                    <div>Paket    : ${trx.pkgName}</div>
+                    <div>Metode   : ${trx.method}</div>
+                    <div style="margin-top:6px; font-size:13px;"><strong>TOTAL    : ${formatRp(trx.amount)}</strong></div>
+                    <div>STATUS   : <strong>LUNAS</strong></div>
+                </div>
+                <div style="text-align:center; font-size:10px;">
+                    Terima kasih atas kepercayaan Anda.<br/>
+                    Simpan struk ini sebagai bukti pembayaran sah.
+                </div>
+            `;
+            area.classList.remove('hidden');
+            window.print();
+            area.classList.add('hidden');
+        }
+
+        const rpNumFmt = '"Rp "#,##0;-"Rp "#,##0;"Rp "0';
+
+        function applyRupiahCellFormats(ws, headers, rupiahCols) {
+            if (!ws || !ws['!ref']) return;
+            const range = XLSX.utils.decode_range(ws['!ref']);
+            const targetCols = new Set(rupiahCols);
+            for (let C = range.s.c; C <= range.e.c; ++C) {
+                const headerName = headers[C];
+                if (!targetCols.has(headerName)) continue;
+                for (let R = range.s.r + 1; R <= range.e.r; ++R) {
+                    const addr = XLSX.utils.encode_cell({ c: C, r: R });
+                    const cell = ws[addr];
+                    if (cell && typeof cell.v === 'number') {
+                        cell.t = 'n';
+                        cell.z = rpNumFmt;
+                    }
+                }
+            }
+        }
+
+        function exportCustomersExcel() {
+            let totalLunas = 0;
+            const rows = state.customers.map(c => {
+                const p = getPkg(c.pkgId);
+                const tarif = Number(p.price || 0);
+                const sudahBayar = c.billStatus === 'LUNAS' ? tarif : 0;
+                totalLunas += sudahBayar;
+                return {
+                    'ID Pelanggan': c.id,
+                    'Nama': c.name,
+                    'Alamat': c.address,
+                    'No HP': c.phone,
+                    'Paket': p.name,
+                    'Tarif': tarif,
+                    'Status Bayar': c.billStatus,
+                    'Nominal Sudah Bayar': sudahBayar,
+                    'PPPoE User': c.pppoeUser,
+                    'Status Isolir': c.isolated ? 'TERISOLIR' : 'AKTIF'
+                };
+            });
+            rows.push({
+                'ID Pelanggan': 'TOTAL PENDAPATAN SUDAH BAYAR',
+                'Nama': '',
+                'Alamat': '',
+                'No HP': '',
+                'Paket': '',
+                'Tarif': '',
+                'Status Bayar': 'LUNAS',
+                'Nominal Sudah Bayar': Number(totalLunas),
+                'PPPoE User': '',
+                'Status Isolir': ''
+            });
+            const headers = Object.keys(rows[0]);
+            const ws = XLSX.utils.json_to_sheet(rows);
+            applyRupiahCellFormats(ws, headers, ['Tarif', 'Nominal Sudah Bayar']);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Pelanggan & Pendapatan');
+            XLSX.writeFile(wb, 'Data_Pelanggan_GAccess_Jatirogo.xlsx');
+        }
+
+        function exportTransactionsExcel() {
+            const totalPaid = state.transactions.reduce((sum, t) => sum + Number(t.amount || 0), 0);
+            const rows = state.transactions.map(t => ({
+                'No Kwitansi': t.trxId,
+                'Tanggal': t.date,
+                'ID Pelanggan': t.custId,
+                'Nama Pelanggan': t.custName,
+                'Paket': t.pkgName,
+                'Metode': t.method,
+                'Nominal': Number(t.amount || 0),
+                'Status': 'LUNAS',
+                'Petugas': t.cashier
+            }));
+            rows.push({
+                'No Kwitansi': 'TOTAL PENDAPATAN SUDAH BAYAR',
+                'Tanggal': '',
+                'ID Pelanggan': '',
+                'Nama Pelanggan': `${state.transactions.length} Pelanggan Lunas`,
+                'Paket': '',
+                'Metode': '',
+                'Nominal': Number(totalPaid),
+                'Status': 'LUNAS',
+                'Petugas': ''
+            });
+            const headers = Object.keys(rows[0]);
+            const ws = XLSX.utils.json_to_sheet(rows);
+            applyRupiahCellFormats(ws, headers, ['Nominal']);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Pendapatan Sudah Bayar');
+            XLSX.writeFile(wb, 'Laporan_Pendapatan_GAccess_Jatirogo.xlsx');
+        }
+
+        // Sinkronisasi real-time antar tab browser (Admin <-> Kasir)
+        window.addEventListener('storage', (e) => {
+            if (['ga_customers', 'ga_transactions', 'ga_users', 'ga_mikrotik', 'ga_packages', 'ga_branding'].includes(e.key)) {
+                state.customers = JSON.parse(localStorage.getItem('ga_customers')) || defaultCustomers;
+                state.transactions = JSON.parse(localStorage.getItem('ga_transactions')) || defaultTransactions;
+                state.users = JSON.parse(localStorage.getItem('ga_users')) || defaultUsers;
+                state.mikrotik = JSON.parse(localStorage.getItem('ga_mikrotik')) || defaultMikrotikConfig;
+                state.packages = JSON.parse(localStorage.getItem('ga_packages')) || defaultPackages;
+                state.branding = JSON.parse(localStorage.getItem('ga_branding')) || defaultBranding;
+                applyBrandingUI();
+                if (state.currentUser) {
+                    renderCurrentTab();
+                }
+            }
+        });
+
+        // Init branding & icons on load
+        applyBrandingUI();
+        lucide.createIcons();
+    </script>
+</body>
+</html>
